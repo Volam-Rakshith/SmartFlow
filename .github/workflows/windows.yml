@@ -1,0 +1,32 @@
+name: Windows EXE
+on:
+  push: { tags: ['v*'] }
+  workflow_dispatch:
+permissions: { contents: write }
+jobs:
+  exe:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: npm }
+      - run: npm ci
+      - name: Build web app
+        run: npm run build
+        env:
+          VITE_APP_NAME: ${{ vars.VITE_APP_NAME }}
+          VITE_WEB3FORMS_ACCESS_KEY: ${{ secrets.VITE_WEB3FORMS_ACCESS_KEY }}
+      - name: Install desktop shell
+        working-directory: electron
+        run: npm install --no-audit --no-fund
+      - name: Package installer + portable EXE
+        working-directory: electron
+        run: npm run dist:win
+        env:
+          # Unsigned build. To sign, set CSC_LINK / CSC_KEY_PASSWORD secrets.
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - uses: actions/upload-artifact@v4
+        with: { name: FlowGenesis-windows, path: electron/release/*.exe }
+      - if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with: { files: electron/release/*.exe }

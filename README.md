@@ -1,0 +1,140 @@
+# FlowGenesis
+
+> Working name. Change it in one place: `VITE_APP_NAME` in `.env`, or the default in `src/config/branding.ts`.
+
+FlowGenesis is a visual software-development environment that runs entirely on your device. You describe an idea (or draw a flowchart, or photograph a hand-drawn one) and it takes you through these steps:
+
+**idea → requirements → technology choice → editable flowchart → generated source code → editing → testing → live preview → ZIP download**
+
+The same code base ships as a **web app** (GitHub Pages), an **Android app** (Capacitor) and a **Windows app** (Electron).
+
+## What it does
+
+| Area | What you get |
+|---|---|
+| **AI Assistant** | Local LLM chat via WebLLM (WebGPU). *Quick AI* is Qwen2.5 0.5B (~278 MB) and *Advanced AI* is Qwen2.5 1.5B (~869 MB); other models are optional. Nothing downloads until you click. You see real progress and can cancel or retry. Models are cached and your preference is remembered. When no model is loaded, the app says so and never fakes a reply. |
+| **Requirement analysis** | A deterministic, rule-based analyser extracts features, data entities, reports and third-party services. It then recommends a stack (HTML/CSS/JS, React, React + TS, Node JS/TS, Python, Flask, Django) with a reason. You can override everything, and unsupported combinations are flagged. |
+| **Flowchart editor** | React Flow with 12 node types: Start, End, Input, Output, Process, Decision, Condition, Loop, Validation, Function, Subprocess and Connector. Also: drag and drop, connect, edit, delete, undo/redo, auto-layout, zoom and pan, touch support, and validation (unreachable nodes, missing branches, dead ends). Build a chart from plain-English text, and export it as PNG or SVG. |
+| **Sketch2Code** | OpenCV.js finds shapes and arrows and Tesseract.js reads the text, entirely in the browser. The image is never uploaded. You always get a correction view (shape types, labels, connections, yes/no branches) before anything is created. |
+| **Code generation** | Flowchart IR → validation → deterministic templates. Every project is complete: README, manifests, setup steps, `.env.example`, `INTEGRATIONS.md`, and `docs/workflow.json` + `.svg`. Web stacks get CRUD screens for each entity, local persistence and reports. Flask and Django get models, forms, views, templates and CRUD. CLIs get menus and JSON storage. |
+| **Code editor** | CodeMirror 6 with a file tree (new, rename, delete), tabs, project-wide search, find/replace, regeneration with an edit-protection prompt, and an integrations panel. A local AI can review the open file if a model is loaded. |
+| **Preview & testing** | Web projects run in a sandboxed iframe (opaque origin), with device widths, a console and data reset. JS/TS CLIs run in an isolated worker with interactive stdin. Python runs via Pyodide in a worker. Workflow test cases (inputs → expected output) run in isolated workers. All of these have time limits. |
+| **Export** | Project ZIP (JSZip), project JSON backup, flowchart SVG, and deployment notes. |
+| **Integrations assistant** | Detects services such as email, payments, maps, auth and AI APIs. Shows official sign-up, docs and pricing links, setup steps and env-variable placeholders. Warns when a backend is required. Never generates fake keys. |
+| **Feedback & Support** | Web3Forms form with 10 categories, validation, honeypot, duplicate/flood guards, retry and a saved draft. When the monthly quota is hit it closes automatically and reopens live at the next UTC month (details below). |
+| **GENESIS EVOLVE** | Opt-in, anonymous, non-content usage counters, stored locally. You see the exact report before sending it. Withdrawing consent deletes the data. |
+| **Storage** | IndexedDB holds projects, conversations, settings and test cases, with autosave. Also: import/export, full backup/restore, a storage usage display, a persistence request and a private-mode warning. |
+
+## Quick start (web)
+
+```bash
+npm ci
+cp .env.example .env      # optional: set VITE_WEB3FORMS_ACCESS_KEY
+npm run dev               # http://localhost:5173
+npm run check             # typecheck + lint + tests
+npm run build             # production build in dist/
+```
+
+Requirements: Node.js 20+. Local AI needs a browser with WebGPU (recent Chrome or Edge on desktop; some Android devices). Everything else works without it.
+
+### Configuration (`.env`)
+
+| Variable | Purpose |
+|---|---|
+| `VITE_APP_NAME` | Product name shown in the UI (default `FlowGenesis`). |
+| `VITE_WEB3FORMS_ACCESS_KEY` | Web3Forms access key. Leave empty and the feedback form explains that sending isn't configured; drafts are still kept. |
+| `VITE_FEEDBACK_ENDPOINT` | Optional endpoint override (default `https://api.web3forms.com/submit`). |
+| `VITE_BASE` | Asset base path (default `./`, which works for GitHub Pages sub-paths together with the hash router). |
+
+Web3Forms access keys are designed to be public (they only allow sending mail *to you*). In CI, store the key as the repository secret `VITE_WEB3FORMS_ACCESS_KEY`.
+
+Note: on the free plan Web3Forms refuses requests from server/data-centre IPs (some VPNs, proxies, cloud machines). Normal users' browsers and phones are unaffected. The app shows a specific "try another connection" message for this case and never treats it as the monthly limit.
+
+## Deploy to GitHub Pages
+
+1. Push to GitHub. Under **Settings → Pages**, set the source to **GitHub Actions**.
+2. Optional: add the secret `VITE_WEB3FORMS_ACCESS_KEY` and the variable `VITE_APP_NAME`.
+3. `.github/workflows/pages.yml` builds and deploys on every push to `main`.
+
+## Android (Capacitor)
+
+The `android/` project is already generated (`com.flowgenesis.app`, min SDK 24).
+
+```bash
+npm run build && npx cap sync android
+npx cap open android            # build/run from Android Studio
+# or headless:
+cd android && ./gradlew assembleDebug   # → app/build/outputs/apk/debug/app-debug.apk
+```
+
+Needs JDK 17 and the Android SDK. `.github/workflows/android.yml` builds a debug APK on tags `v*` or on manual dispatch. For Play Store releases, add a signing config and build `bundleRelease`.
+
+Android notes:
+- Exports are saved to *Documents* and offered via the share sheet.
+- The hardware back button navigates within the app.
+- WebGPU in Android WebView depends on the device and WebView version, so local AI may be unavailable on some phones. The app detects this and says so.
+
+## Windows (Electron)
+
+```bash
+npm run build
+cd electron
+npm install
+npm start               # run the desktop app
+npm run dist:win        # → electron/release/FlowGenesis-*-x64-nsis.exe and *-portable.exe
+```
+
+`.github/workflows/windows.yml` builds the installer and the portable EXE on `windows-latest`. Builds are unsigned unless you add `CSC_LINK` / `CSC_KEY_PASSWORD`.
+
+Desktop security:
+- `contextIsolation`, `sandbox` and no `nodeIntegration`.
+- A private `app://` scheme with a strict CSP header and path-traversal protection.
+- Navigation and new windows are blocked; https links open in the system browser.
+- All permission requests are denied.
+- Three IPC calls (save file, open file, open external https URL) are validated in the main process and accepted only from the top-level app frame.
+
+## Feedback: monthly window behaviour
+
+- Success is shown **only** when Web3Forms answers `success: true`.
+- Network errors, invalid keys, rate limits (429) and other failures show a retry message. They **never** close the form.
+- If the provider confirms the monthly submission limit, the form closes and shows *"We're currently reviewing your feedback!"*. Later visits show *"Our feedback window will reopen soon!"*. No further requests are sent and your draft is kept.
+- The state is stored locally, so it survives restarts. It reopens automatically at the start of the next calendar month (UTC), live in an open app with no refresh needed, and is re-checked on startup and when the app returns to the foreground.
+- If the provider still refuses after the reset, the form closes again with a back-off and retries safely.
+- The UI never mentions submission counts or limits.
+
+## Tests
+
+`npm test` runs Vitest (36 tests):
+
+- Engine: IR, expressions, NL→flowchart, validation and layout.
+- Generators: all 8 stacks produce complete projects, every JS/TS/JSX/JSON file parses, and all Python files `py_compile`. The generated Django app passes create/edit/delete through the test client. The generated Python CLI runs with piped input; the JS and TS CLIs run inside the in-app console runtime (add a record, save it); and the React bundle builds for the preview.
+- Feedback window logic: quota detection, no lock on network/key/429 errors, month rollover, back-off and spam guards.
+- Project import sanitisation and IndexedDB persistence.
+
+See `docs/TESTING.md` for what was verified manually in a real browser, and what was not.
+
+## Project structure
+
+```
+src/
+  engine/        IR, expression parser, NL→flow, validation, layout, requirements, stacks, integrations
+  engine/codegen deterministic project generators for 8 stacks
+  ai/            WebLLM engine (Web Worker), device detection, assistant prompts
+  run/           sandboxed runners: preview bundler, JS/Python console workers, workflow tests
+  sketch/        OpenCV.js + Tesseract.js recognition
+  feedback/      Web3Forms service with monthly window logic
+  evolve/        opt-in anonymous usage statistics
+  pages/         the 12 screens; components/ shared UI
+  platform/      web / Android / Electron adapters
+electron/        desktop shell (main, preload, builder config)
+android/         Capacitor Android project
+public/          preview host page, vendored React UMD for previews, icon
+```
+
+## Honest limitations
+
+- Generated code is a strong starting point, not a guaranteed finished product. Review it before production use.
+- Small local models make mistakes. The analyser and code generator are deterministic and do not depend on AI.
+- Sketch recognition is approximate. It works best with dark lines on white paper and closed shapes, and it can misread symbols (for example `≥` as `=`). Always check the correction view.
+- Flask and Django apps need a Python server, so they cannot run in the in-app preview (their workflow logic can still be tested).
+- Python console input uses *replay* (the program re-runs with all inputs so far), because true blocking stdin needs cross-origin isolation, which GitHub Pages can't provide. Generated programs are deterministic, so this is invisible for them.

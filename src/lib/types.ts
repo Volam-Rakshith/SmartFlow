@@ -1,0 +1,74 @@
+import type { Workflow } from '../engine/ir';
+import type { Requirements } from '../engine/requirements';
+import type { StackId } from '../engine/stacks';
+
+export interface RunRecord { ok: boolean; at: number; summary: string; error?: string }
+
+export interface Project {
+  id: string;
+  name: string;
+  description: string;
+  stack: StackId;
+  requirements: Requirements;
+  workflow: Workflow;
+  files: Record<string, string>;
+  createdAt: number;
+  updatedAt: number;
+  generatedAt?: number;
+  /** True once the user edited generated files by hand (regeneration then asks first). */
+  filesEdited?: boolean;
+  lastRun?: RunRecord;
+}
+
+export type ProjectMeta = Pick<Project, 'id' | 'name' | 'description' | 'stack' | 'createdAt' | 'updatedAt'> & { fileCount: number; nodeCount: number };
+
+export interface ChatCard {
+  type: 'requirements';
+  title: string;
+  stack: StackId;
+  reason: string;
+  features: string[];
+  entities: string[];
+  integrations: string[];
+  sourceText: string;
+}
+
+export interface ChatMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  at: number;
+  /** 'ai' = local model output, 'rules' = built-in deterministic helper. */
+  source?: 'ai' | 'rules';
+  model?: string;
+  card?: ChatCard;
+  error?: boolean;
+}
+
+export interface Conversation { id: string; messages: ChatMessage[]; updatedAt: number }
+
+export type AiMode = 'quick' | 'advanced' | 'custom';
+
+export interface Settings {
+  theme: 'system' | 'light' | 'dark';
+  aiMode: AiMode | null;
+  customModelId: string;
+  autoLoadModel: boolean;
+  runTimeoutSec: number;
+  evolveConsent: boolean | null;
+  sidebarCollapsed: boolean;
+  onboarded: boolean;
+  ocrConsent: boolean;
+}
+
+export const DEFAULT_SETTINGS: Settings = {
+  theme: 'system',
+  aiMode: null,
+  customModelId: '',
+  autoLoadModel: false,
+  runTimeoutSec: 10,
+  evolveConsent: null,
+  sidebarCollapsed: false,
+  onboarded: false,
+  ocrConsent: false,
+};

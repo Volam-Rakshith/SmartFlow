@@ -1,0 +1,14 @@
+node_modules
+dist
+.env
+.env.local
+android/app/build
+android/build
+android/.gradle
+desktop/node_modules
+desktop/app
+desktop/release
+*.log
+electron/app
+electron/release
+electron/node_modules

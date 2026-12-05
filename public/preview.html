@@ -1,0 +1,25 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' https:; style-src 'unsafe-inline' https:; img-src data: blob: https:; font-src data: https:; connect-src https:; media-src data: blob: https:; form-action 'none'">
+<title>Preview</title>
+</head>
+<body>
+<p style="font:13px system-ui;color:#888;padding:16px">Loading preview…</p>
+<script>
+// Sandboxed preview host. Loaded in an iframe with sandbox="allow-scripts allow-forms allow-modals"
+// (no allow-same-origin), so the previewed code cannot reach the parent app, its storage or cookies.
+window.addEventListener('message', function onMsg(e) {
+  if (e.source !== window.parent) return;
+  var d = e.data;
+  if (!d || d.type !== 'fg-render' || typeof d.html !== 'string') return;
+  window.removeEventListener('message', onMsg);
+  document.open();
+  document.write(d.html);
+  document.close();
+});
+window.parent.postMessage({ __fg: 1, type: 'host-ready' }, '*');
+</script>
+</body>
+</html>
