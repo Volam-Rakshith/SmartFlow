@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect } from 'react';
+import { lazyWithReload, setBeforeReload } from './lib/chunkReload';
 import { useApp } from './store/app';
 import { useRoute, navigate } from './lib/router';
 import { Layout } from './components/Layout';
@@ -9,17 +10,20 @@ import { onAndroidBack, exitApp } from './platform';
 import { onStorageModeChange } from './lib/db';
 import Dashboard from './pages/Dashboard';
 
-const Assistant = lazy(() => import('./pages/Assistant'));
-const NewProject = lazy(() => import('./pages/NewProject'));
-const Projects = lazy(() => import('./pages/Projects'));
-const FlowEditor = lazy(() => import('./pages/FlowEditor'));
-const Sketch = lazy(() => import('./pages/Sketch'));
-const CodeEditor = lazy(() => import('./pages/CodeEditor'));
-const Preview = lazy(() => import('./pages/Preview'));
-const ExportPage = lazy(() => import('./pages/Export'));
-const SettingsPage = lazy(() => import('./pages/Settings'));
-const Feedback = lazy(() => import('./pages/Feedback'));
-const About = lazy(() => import('./pages/About'));
+// Save pending edits before an automatic reload for a new version.
+setBeforeReload(() => useApp.getState().saveNow());
+
+const Assistant = lazy(lazyWithReload(() => import('./pages/Assistant')));
+const NewProject = lazy(lazyWithReload(() => import('./pages/NewProject')));
+const Projects = lazy(lazyWithReload(() => import('./pages/Projects')));
+const FlowEditor = lazy(lazyWithReload(() => import('./pages/FlowEditor')));
+const Sketch = lazy(lazyWithReload(() => import('./pages/Sketch')));
+const CodeEditor = lazy(lazyWithReload(() => import('./pages/CodeEditor')));
+const Preview = lazy(lazyWithReload(() => import('./pages/Preview')));
+const ExportPage = lazy(lazyWithReload(() => import('./pages/Export')));
+const SettingsPage = lazy(lazyWithReload(() => import('./pages/Settings')));
+const Feedback = lazy(lazyWithReload(() => import('./pages/Feedback')));
+const About = lazy(lazyWithReload(() => import('./pages/About')));
 
 const ROUTES: Record<string, React.ComponentType> = {
   '/': Dashboard,
