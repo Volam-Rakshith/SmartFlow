@@ -52,7 +52,7 @@ export default function NewProject() {
             </div>
           </Card>
           {planFor && wantsSiteOrApp(planFor) && (
-            <Callout tone="info" title="This looks like a website or app" action={<Button size="sm" variant="primary" onClick={() => navigate(`/site?new=1&idea=${encodeURIComponent(planFor.slice(0, 600))}`)}>Plan pages</Button>}>
+            <Callout tone="info" title="This looks like a website or app" action={<Button size="sm" variant="primary" onClick={() => navigate(`/site?new=1&idea=${encodeURIComponent(planFor.slice(0, 600))}`)}>Build it as a flowchart</Button>}>
               The page-by-page builder asks what is on each page, every button and what it does, and the look — then generates a real working site with a live preview. The plan below makes a data-management app instead.
             </Callout>
           )}

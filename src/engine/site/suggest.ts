@@ -65,7 +65,7 @@ export function parsePageNames(answer: string, fallback: string[]): string[] {
   return unique.length ? unique.slice(0, 10) : fallback;
 }
 
-interface Ctx { site: string; text: string; analysis: Analysis }
+export interface Ctx { site: string; text: string; analysis: Analysis }
 
 const field = (label: string, type: FieldType = 'text', required = false): SiteField => ({ label, type, required });
 const guessFieldType = (label: string): FieldType => {
@@ -105,7 +105,7 @@ function entityFields(ctx: Ctx, pageName: string): { item: string; fields: SiteF
 
 const singular = (s: string) => cap(s.replace(/ies$/i, 'y').replace(/(?<![su])s$/i, ''));
 
-function makeSection(type: Section['type'], ctx: Ctx, page: string, hint = ''): Section {
+export function makeSection(type: Section['type'], ctx: Ctx, page: string, hint = ''): Section {
   const site = ctx.site;
   switch (type) {
     case 'hero':

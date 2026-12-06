@@ -47,7 +47,7 @@ function describeAction(plan: SitePlan, slugs: Map<string, string>, a: SitePlan[
   }
 }
 
-function readme(plan: SitePlan, react: boolean): string {
+function readme(plan: SitePlan, react: boolean, ts = false): string {
   const slugs = pageSlugs(plan);
   const pages = plan.pages.map((p) => {
     const lines = [`### ${p.name} — \`#/${slugs.get(p.id)}\``];
@@ -61,7 +61,7 @@ function readme(plan: SitePlan, react: boolean): string {
     return lines.join('\n');
   }).join('\n\n');
   const run = react
-    ? '```bash\nnpm install\nnpm run dev      # local development\nnpm run build    # production build in dist/\n```\n\nUpload the `dist/` folder to any static host (GitHub Pages, Netlify, Vercel…).'
+    ? (ts ? 'Written in TypeScript (`.tsx`); `npm run build` type-checks first.\n\n' : '') + '```bash\nnpm install\nnpm run dev      # local development\nnpm run build    # production build in dist/\n```\n\nUpload the `dist/` folder to any static host (GitHub Pages, Netlify, Vercel…).'
     : 'Open `index.html` in a browser — no build step. For a local server (recommended so every browser allows storage):\n\n```bash\npython -m http.server 8000\n# then open http://localhost:8000\n```\n\nUpload the folder to any static host (GitHub Pages, Netlify, Vercel…).';
   return `# ${plan.name}
 
@@ -78,7 +78,7 @@ ${pages}
 ## How it works
 
 - Navigation uses the URL hash (\`#/page\`), so links can be shared and the site works on any static host.
-- Forms check required fields, email addresses and numbers, ignore spam bots (hidden “honeypot” field) and save submissions in this browser's localStorage.
+- Forms check required fields, email addresses and numbers and save submissions in this browser's localStorage (nothing is sent anywhere).
 - Managed lists keep their items in localStorage per browser — data stays on the visitor's device.
 - Theme: ${plan.style.theme}${plan.style.themeToggle ? ', with a light/dark switch' : ''}. Colours live in CSS variables at the top of the stylesheet.
 
@@ -101,10 +101,9 @@ export function generateSite(plan: SitePlan, stack: StackId): { files: Record<st
   if (errors.length) throw new SitePlanInvalidError(errors);
   const react = siteStackFor(stack) === 'react';
   const warnings = issues.filter((i) => i.severity === 'warning').map((i) => i.message);
-  if (stack === 'react-ts') warnings.push('Websites from the Site Builder are generated as React with JavaScript (JSX). Rename files to .tsx to add types.');
   if (!['html', 'react', 'react-ts'].includes(stack)) warnings.push('Websites are generated as HTML/CSS/JS. Change the stack to React for a React project.');
-  const files = react ? reactSiteFiles(plan) : htmlSiteFiles(plan);
-  files['README.md'] = readme(plan, react);
+  const files = react ? reactSiteFiles(plan, stack === 'react-ts') : htmlSiteFiles(plan);
+  files['README.md'] = readme(plan, react, stack === 'react-ts');
   files['.gitignore'] = react ? 'node_modules\ndist\n.env\n' : '.DS_Store\n';
   files['docs/site-plan.json'] = JSON.stringify(plan, null, 2) + '\n';
   return { files, warnings };

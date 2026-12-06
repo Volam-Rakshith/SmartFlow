@@ -2,16 +2,29 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
+
+// Loading animation: drop a video at public/brand/loading.mp4 and it is used automatically (startup
+// splash + in-app loading screen). Centre and zoom are set in src/config/loading-video.json.
+const hasLoadingVideo = existsSync(new URL('./public/brand/loading.mp4', import.meta.url));
+const video = JSON.parse(readFileSync(new URL('./src/config/loading-video.json', import.meta.url), 'utf8'));
+const loadingVideoPlugin = {
+  name: 'sketchflow-loading-video',
+  transformIndexHtml(html: string) {
+    if (!hasLoadingVideo) return html;
+    const style = `height:${100 * video.zoom}%;transform:translate(-${video.focusX}%,-${video.focusY}%)`;
+    return html.replace(/<img src="\.\/brand\/logo-full\.png"[^>]*\/>/, `<div class="sf-video" style="width:${video.size}px;height:${video.size}px"><video src="${video.src}" autoplay muted loop playsinline preload="auto" aria-hidden="true" style="${style}"></video></div>`);
+  },
+};
 
 // Relative base ('./') works for GitHub Pages project sites, Electron (app://) and Capacitor alike,
 // because routing is hash-based. Override with VITE_BASE if you need an absolute base.
 export default defineConfig({
   base: process.env.VITE_BASE || './',
-  plugins: [react(), tailwindcss()],
-  define: { __APP_VERSION__: JSON.stringify(pkg.version) },
+  plugins: [react(), tailwindcss(), loadingVideoPlugin],
+  define: { __APP_VERSION__: JSON.stringify(pkg.version), __HAS_LOADING_VIDEO__: JSON.stringify(hasLoadingVideo) },
   server: { host: '0.0.0.0', port: 5173, allowedHosts: true, watch: { ignored: ['**/android/**', '**/electron/**', '**/dist/**', '**/tests/**'] } },
   preview: { host: '0.0.0.0', port: 4173, allowedHosts: true },
   worker: { format: 'es' },

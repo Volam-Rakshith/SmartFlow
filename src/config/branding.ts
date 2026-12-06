@@ -1,3 +1,5 @@
+import loadingVideo from './loading-video.json';
+
 // Branding lives here. The name can be overridden with VITE_APP_NAME in .env.
 // Logo files are in public/brand/ (mark-*.png = square SF mark, logo-full.png = mark + wordmark).
 export const BRAND = {
@@ -11,4 +13,6 @@ export const BRAND = {
   storageKey: 'flowgenesis',
   fileExt: 'sketchflow',
   repoUrl: '',
+  /** Loading animation (public/brand/loading.mp4, muted). Centre/zoom: src/config/loading-video.json. */
+  loadingVideo: { ...loadingVideo, available: typeof __HAS_LOADING_VIDEO__ === 'boolean' && __HAS_LOADING_VIDEO__ },
 };

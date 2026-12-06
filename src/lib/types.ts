@@ -45,6 +45,8 @@ export interface ChatMessage {
   source?: 'ai' | 'rules';
   model?: string;
   card?: ChatCard;
+  /** In-app shortcuts shown under a help answer. */
+  links?: Array<{ label: string; path: string }>;
   error?: boolean;
 }
 

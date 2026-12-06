@@ -48,6 +48,45 @@ button, [role="button"] { touch-action: manipulation; }
 
 @keyframes fg-pulse { 0%, 100% { opacity: .35 } 50% { opacity: 1 } }
 .typing-dot { animation: fg-pulse 1.2s infinite ease-in-out; }
+/* ---------- Motion: short, soft and purposeful. Everything is switched off for reduced motion. ---------- */
+@keyframes sf-fade-up { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes sf-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes sf-scale-in { from { opacity: 0; transform: translateY(10px) scale(.98); } to { opacity: 1; transform: none; } }
+@keyframes sf-sheet-up { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes sf-pop-in { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: none; } }
+@keyframes sf-toast-in { from { opacity: 0; transform: translateY(12px) scale(.97); } to { opacity: 1; transform: none; } }
+.anim-fade-up { animation: sf-fade-up .38s cubic-bezier(.2,.7,.2,1) both; }
+.anim-fade-in { animation: sf-fade-in .25s ease both; }
+.anim-scale-in { animation: sf-scale-in .28s cubic-bezier(.2,.8,.2,1) both; }
+.anim-toast { animation: sf-toast-in .3s cubic-bezier(.2,.8,.2,1) both; }
+.stagger > * { animation: sf-fade-up .42s cubic-bezier(.2,.7,.2,1) both; }
+.stagger > *:nth-child(2) { animation-delay: .04s; } .stagger > *:nth-child(3) { animation-delay: .08s; } .stagger > *:nth-child(4) { animation-delay: .12s; }
+.stagger > *:nth-child(5) { animation-delay: .16s; } .stagger > *:nth-child(6) { animation-delay: .2s; } .stagger > *:nth-child(n+7) { animation-delay: .24s; }
+.sf-card { transition: transform .2s cubic-bezier(.2,.7,.2,1), box-shadow .2s, border-color .2s; }
+.sf-card:hover { transform: translateY(-2px); box-shadow: 0 10px 28px -14px rgb(0 0 0 / .35); border-color: #a3a3a3; }
+.sf-card:active { transform: translateY(0) scale(.99); }
+.sf-sheet { animation: sf-sheet-up .3s cubic-bezier(.2,.8,.2,1) both; }
+@media (min-width: 768px) { .sf-sheet { animation: sf-fade-in .2s ease both; } }
+.react-flow__node .sf-node { animation: sf-pop-in .28s cubic-bezier(.2,.8,.2,1) both; }
+.sf-siteflow .react-flow__edge-path { transition: stroke-width .15s; }
+.sf-siteflow .react-flow__edge.selected .react-flow__edge-path, .sf-siteflow .react-flow__edge:hover .react-flow__edge-path { stroke: #111; }
+.dark .sf-siteflow .react-flow__edge.selected .react-flow__edge-path, .dark .sf-siteflow .react-flow__edge:hover .react-flow__edge-path { stroke: #fff; }
+.sf-siteflow .react-flow__edge-textbg { fill: #fff; stroke: #d4d4d4; }
+.dark .sf-siteflow .react-flow__edge-textbg { fill: #171717; stroke: #404040; }
+.sf-siteflow .react-flow__edge-text { font-size: 11px; font-weight: 600; }
+.sf-new-handle { width: 14px !important; height: 14px !important; bottom: -8px !important; background: #111 !important; border: 2px solid #fff !important; }
+.dark .sf-new-handle { background: #fff !important; border-color: #111 !important; }
+
+/* Calm mini-game: shapes drift up slowly; tap to pop. No timer, no misses. */
+@keyframes sf-float { from { transform: translateY(0); } to { transform: translateY(-300px); } }
+@keyframes sf-sway { from { transform: translateX(-7px); } to { transform: translateX(7px); } }
+@keyframes sf-pop { to { transform: scale(1.7); opacity: 0; } }
+@keyframes sf-shimmer { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
+.sf-float { animation-name: sf-float; animation-timing-function: linear; animation-fill-mode: forwards; }
+.sf-sway { animation: sf-sway 2.6s ease-in-out infinite alternate; }
+.sf-pop { animation: sf-pop .32s ease-out forwards; }
+.sf-shimmer { animation: sf-shimmer 2.4s ease-in-out infinite; }
+
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 
 :root { --fg-node-bg: #ffffff; }

@@ -17,6 +17,7 @@ import { saveFile } from '../platform';
 import { slugify } from '../engine/codegen/shared';
 import { useAi, chatComplete, isModelReady } from '../ai/engine';
 import { stripCode } from '../ai/assistant';
+import { APP_GUIDE, helpReply, matchHelp } from '../ai/guide';
 import { BRAND } from '../config/branding';
 
 interface TreeNode { name: string; path: string; children?: TreeNode[] }
@@ -149,18 +150,30 @@ export default function CodeEditor() {
   };
 
   const askAi = async () => {
-    if (!active || !isModelReady()) return;
+    const topic = matchHelp(aiQuestion);
+    const builtIn = topic ? helpReply(topic, { workflow: project.workflow, projectName: project.name }).content : '';
+    if (!isModelReady()) {
+      // App questions are answered by the built-in guide; explaining code needs a model.
+      setAiAnswer(builtIn || 'Load a local AI model in the AI Assistant to have code explained. Questions about using the app (for example “how do I preview my site?”) are answered without a model.');
+      return;
+    }
+    if (!active && !topic) return;
     setAiBusy(true);
     setAiAnswer('');
     const ctrl = new AbortController();
     aiAbort.current = ctrl;
     try {
-      const content = files[active].slice(0, 7000);
-      const truncated = files[active].length > 7000;
-      await chatComplete([
-        { role: 'system', content: `You are a guide inside ${BRAND.name} who explains code in plain words. Explain what the file does, point out problems and say in words what to change (file and line). Never write code or code snippets. Answer concisely and say when you are unsure.` },
-        { role: 'user', content: `File: ${active}${truncated ? ' (truncated)' : ''}\n\`\`\`\n${content}\n\`\`\`\n\n${aiQuestion.slice(0, 1000)}` },
-      ], { signal: ctrl.signal, maxTokens: 700, onToken: (t) => setAiAnswer(stripCode(t)) });
+      const guide = `You are also the app tutor: if the user asks how to use ${BRAND.name}, answer with short steps and the exact button names from this guide.\n${APP_GUIDE}`;
+      const full = topic
+        ? await chatComplete([
+          { role: 'system', content: `You are the friendly guide inside ${BRAND.name}. Answer how to use the app with short numbered steps and exact button names. Never write code. Under 170 words.\n${APP_GUIDE}\n\nReference answer (stay consistent with it):\n${builtIn.slice(0, 1800)}` },
+          { role: 'user', content: aiQuestion.slice(0, 1000) },
+        ], { signal: ctrl.signal, maxTokens: 500, onToken: (t) => setAiAnswer(stripCode(t)) })
+        : await chatComplete([
+          { role: 'system', content: `You are a guide inside ${BRAND.name} who explains code in plain words. Explain what the file does, point out problems and say in words what to change (file and line). Never write code or code snippets. Answer concisely and say when you are unsure.\n\n${guide}` },
+          { role: 'user', content: `File: ${active}${files[active!].length > 6000 ? ' (truncated)' : ''}\n\`\`\`\n${files[active!].slice(0, 6000)}\n\`\`\`\n\n${aiQuestion.slice(0, 1000)}` },
+        ], { signal: ctrl.signal, maxTokens: 700, onToken: (t) => setAiAnswer(stripCode(t)) });
+      if (!stripCode(full).trim() && builtIn) setAiAnswer(builtIn);
     } catch (e) {
       setAiAnswer(`The AI model failed: ${errorMessage(e)}`);
     } finally {
@@ -250,20 +263,22 @@ export default function CodeEditor() {
               {side === 'integrations' && <div className="p-1"><IntegrationList ids={project.requirements.integrations} stackKind={STACKS[project.stack].kind} /></div>}
               {side === 'ai' && (
                 <div className="space-y-2 p-1 text-[13px]">
-                  {ai.status !== 'ready' && ai.status !== 'generating' ? (
-                    <Callout tone="info" action={<Button size="sm" onClick={() => navigate('/assistant')}>Load a model</Button>}>Load a local AI model in the AI Assistant to have your code explained in plain words. No code is sent anywhere.</Callout>
-                  ) : (
-                    <>
-                      <p className="text-neutral-500">Ask about <strong>{active}</strong>:</p>
-                      <textarea className="w-full rounded-lg border border-neutral-200 bg-white p-2 text-[13px] dark:border-neutral-700 dark:bg-neutral-950" rows={3} value={aiQuestion} onChange={(e) => setAiQuestion(e.target.value)} />
-                      <div className="flex gap-2">
-                        <Button size="sm" variant="primary" loading={aiBusy} disabled={!active} onClick={() => void askAi()}>Ask</Button>
-                        {aiBusy && <Button size="sm" onClick={() => aiAbort.current?.abort()}>Stop</Button>}
-                      </div>
-                      {aiAnswer && <div className="rounded-lg bg-neutral-50 p-2 dark:bg-neutral-800"><Markdownish text={aiAnswer} /></div>}
-                      <p className="text-[11px] text-neutral-500">The AI explains and points out problems in plain words; it does not write code. Small local models can be wrong.</p>
-                    </>
+                  {ai.status !== 'ready' && ai.status !== 'generating' && (
+                    <Callout tone="info" action={<Button size="sm" onClick={() => navigate('/assistant')}>Load a model</Button>}>Load a local AI model in the AI Assistant to have code explained in plain words. Questions about using the app work without a model. No code is sent anywhere.</Callout>
                   )}
+                  <p className="text-neutral-500">Ask about <strong>{active ?? 'this project'}</strong> or how to use the app:</p>
+                  <textarea aria-label="Question for the AI" className="w-full rounded-lg border border-neutral-200 bg-white p-2 text-[13px] dark:border-neutral-700 dark:bg-neutral-950" rows={3} value={aiQuestion} onChange={(e) => setAiQuestion(e.target.value)} />
+                  <div className="flex flex-wrap gap-1.5">
+                    {['Explain what this file does and point out possible problems.', 'How do I preview and test my project?', 'Check my flowchart for problems'].map((q) => (
+                      <button key={q} type="button" onClick={() => setAiQuestion(q)} className="rounded-full border border-neutral-200 px-2 py-0.5 text-[11px] text-neutral-600 hover:bg-neutral-50 dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-800">{q.startsWith('Explain') ? 'Explain this file' : q.replace(/\?$/, '')}</button>
+                    ))}
+                  </div>
+                  <div className="flex gap-2">
+                    <Button size="sm" variant="primary" loading={aiBusy} disabled={!aiQuestion.trim()} onClick={() => void askAi()}>Ask</Button>
+                    {aiBusy && <Button size="sm" onClick={() => aiAbort.current?.abort()}>Stop</Button>}
+                  </div>
+                  {aiAnswer && <div className="rounded-lg bg-neutral-50 p-2 dark:bg-neutral-800"><Markdownish text={aiAnswer} /></div>}
+                  <p className="text-[11px] text-neutral-500">The AI explains code and how to use the app in plain words; it does not write code. Small local models can be wrong.</p>
                 </div>
               )}
             </div>

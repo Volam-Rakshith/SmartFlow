@@ -31,8 +31,9 @@ describe('assistant guide role', () => {
     const p = systemPrompt(analyse('a website for my bakery'));
     expect(p).toMatch(/never write code/i);
     expect(p).toMatch(/Make a flowchart/);
-    expect(p).toMatch(/Plan pages/);
-    expect(systemPrompt(analyse('a python script that renames files'))).not.toMatch(/Plan pages/);
+    expect(p).toMatch(/press “Build it as a flowchart” to open the builder/);
+    expect(systemPrompt(analyse('a python script that renames files'))).not.toMatch(/press “Build it as a flowchart”/);
+    expect(p).toMatch(/How SketchFlow works/);
   });
 
   it('titles chats from the first user message', () => {
@@ -52,5 +53,54 @@ describe('chat steps → flowchart', () => {
     const kinds = p.result.workflow.nodes.map((n) => n.kind);
     expect(kinds).toContain('process');
     expect(kinds.filter((k) => k === 'output').length).toBe(1);
+  });
+});
+
+describe('app guide', () => {
+  it('recognises app questions but not ideas to build', async () => {
+    const { matchHelp } = await import('../src/ai/guide');
+    const id = (t: string) => matchHelp(t)?.id;
+    expect(id('Show me around the app')).toBe('tour');
+    expect(id("I'm new, where do I start?")).toBe('tour');
+    expect(id('How do I make a flowchart easily?')).toBe('flowchart');
+    expect(id('Check my flowchart for problems')).toBe('fix');
+    expect(id('My flowchart has an unreachable node, how do I fix it?')).toBe('fix');
+    expect(id('How do I make my website interactive?')).toBe('website');
+    expect(id('How can I add buttons to my site?')).toBe('website');
+    expect(id('How do I download my project?')).toBe('export');
+    expect(id('How do I test my program?')).toBe('preview');
+    expect(id('Which AI model should I use?')).toBe('ai');
+    expect(id('How does Sketch2Code work with a photo?')).toBe('sketch');
+    // Ideas and code questions are not help topics.
+    expect(id('A website for my bakery with a menu, gallery and contact form.')).toBeUndefined();
+    expect(id('An app to track my monthly expenses and income.')).toBeUndefined();
+    expect(id('A program that asks for exam marks, calculates the average and says pass or fail.')).toBeUndefined();
+    expect(id('Explain what this file does and point out possible problems.')).toBeUndefined();
+  });
+
+  it('lists the real problems of the open flowchart with fixes', async () => {
+    const { flowIssuesHelp } = await import('../src/ai/guide');
+    const out = flowIssuesHelp({ version: 1, nodes: [{ id: 'a', kind: 'start', label: 'Start', x: 0, y: 0 }, { id: 'b', kind: 'decision', label: 'age >= 18', x: 0, y: 0 }], edges: [{ id: 'e', source: 'a', target: 'b' }] }, 'Voting');
+    expect(out).toContain('**Voting**');
+    expect(out).toMatch(/Add at least one End node\. → Press \+/);
+    expect(out).toMatch(/no outgoing connection/);
+  });
+
+  it('answers help without a model and keeps help out of the idea', async () => {
+    const { rulesReply, userText, toModelMessages } = await import('../src/ai/assistant');
+    const msgs: ChatMessage[] = [
+      { id: '1', role: 'user', content: 'An app to track my monthly expenses.', at: 1 },
+      { id: '2', role: 'assistant', content: 'ok', at: 2 },
+      { id: '3', role: 'user', content: 'How do I preview and test it?', at: 3 },
+    ];
+    const r = rulesReply(msgs);
+    expect(r.content).toMatch(/Preview & Testing/);
+    expect(r.links?.[0].path).toBe('/preview');
+    expect(userText(msgs)).toBe('An app to track my monthly expenses.');
+    const sys = toModelMessages(msgs, analyse(userText(msgs)))[0].content as string;
+    expect(sys).toMatch(/guide and tutor/);
+    expect(sys).toMatch(/Reference answer/);
+    const plain = toModelMessages(msgs.slice(0, 1), analyse(userText(msgs)))[0].content as string;
+    expect(plain).toMatch(/How SketchFlow works/);
   });
 });

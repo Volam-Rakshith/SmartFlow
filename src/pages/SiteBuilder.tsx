@@ -1,16 +1,21 @@
-// Site Builder: page-by-page interview → visual editor with live preview → real working code.
-import { useState } from 'react';
-import { Code2, LayoutTemplate, Palette, PlayCircle, RotateCcw } from 'lucide-react';
+// Website & App Builder: the site is built as a flowchart (pages = boxes, buttons = arrows), tried in a
+// live preview, and turned into real working code. A guided interview remains as an optional start.
+import { useEffect, useState } from 'react';
+import { Code2, LayoutList, Palette, PlayCircle, RotateCcw, Workflow } from 'lucide-react';
 import { useApp } from '../store/app';
 import { navigate, useRoute } from '../lib/router';
 import type { SitePlan } from '../engine/site/model';
 import { analyse } from '../engine/requirements';
 import { validateSitePlan } from '../engine/site/generate';
 import { pageSlugs } from '../engine/site/model';
+import { layoutPlan, hasLayout } from '../engine/site/graph';
 import { generateForCurrent } from '../lib/actions';
 import { SiteInterview } from '../components/site/SiteInterview';
+import { SiteStart } from '../components/site/SiteStart';
 import { SiteEditor, StyleEditor } from '../components/site/SiteEditor';
+import { SiteMapEditor } from '../components/site/SiteMapEditor';
 import { SitePreview } from '../components/site/SitePreview';
+import { isSiteFlow, siteToWorkflow } from '../engine/site/siteFlow';
 import { Button, Callout, Card, Modal, PageHeader, Select, Tabs } from '../components/ui';
 import { track } from '../evolve/stats';
 import type { StackId } from '../engine/stacks';
@@ -26,32 +31,47 @@ export default function SiteBuilder() {
   const plan = !forceNew ? current?.site : undefined;
 
   const [pageIdx, setPageIdx] = useState(0);
-  const [tab, setTab] = useState<'edit' | 'preview'>('edit');
+  const [tab, setTab] = useState<'flow' | 'list' | 'preview'>('flow');
+  const [left, setLeft] = useState<'flow' | 'list'>('flow');
+  const [interview, setInterview] = useState(route.query.get('mode') === 'questions');
   const [styleOpen, setStyleOpen] = useState(false);
   const [confirmRegen, setConfirmRegen] = useState(false);
   const [issues, setIssues] = useState<string[]>([]);
 
+  // Site projects made before the flowchart view existed get their visitor flowchart now.
+  const needsFlow = !!current?.site && current.workflow.nodes.length === 0;
+  useEffect(() => {
+    if (needsFlow && current?.site) updateProject({ workflow: siteToWorkflow(current.site) });
+  }, [needsFlow, current?.site, updateProject]);
+
   const finish = async (p: SitePlan, sourceIdea: string) => {
     const a = analyse(sourceIdea);
-    const stack: StackId = a.preferred === 'react' || a.preferred === 'react-ts' ? 'react' : 'html';
-    await createProject({ name: p.name, description: sourceIdea.slice(0, 500), stack, requirements: { appType: 'static-site', features: [], entities: [], summary: sourceIdea.slice(0, 500) }, site: p });
-    const r = generateForCurrent();
-    track('feature', `site.interview.${p.kind}`);
-    if (!r.ok) setIssues(r.kind === 'invalid' ? r.messages : [r.message]);
+    const stack: StackId = a.preferred === 'react-ts' ? 'react-ts' : a.preferred === 'react' ? 'react' : 'html';
+    const plan = hasLayout(p) ? p : layoutPlan(p);
+    await createProject({ name: plan.name, description: sourceIdea.slice(0, 500), stack, requirements: { appType: 'static-site', features: [], entities: [], summary: sourceIdea.slice(0, 500) }, site: plan });
+    // The site is built and checked as a flowchart first; code is generated when the user presses Generate.
+    updateProject({ workflow: siteToWorkflow(plan) });
+    track('feature', `site.start.${plan.kind}`);
+    setTab('flow'); setLeft('flow'); setInterview(false);
     navigate('/site', true);
   };
 
   if (!plan) {
     return (
-      <div>
-        <PageHeader title="Website & app builder" subtitle="Answer a few questions page by page — or skip them. You get a real, working site: every button does what you said, forms validate and save, lists add, edit, delete and search." />
-        {current?.site && forceNew && <Callout className="mb-3" tone="info" action={<Button size="sm" onClick={() => navigate('/site')}>Back to {current.name}</Button>}>Starting a new plan. Your current project stays as it is.</Callout>}
-        <SiteInterview key={idea + String(forceNew)} initialIdea={idea} onFinish={(p, i) => void finish(p, i)} />
+      <div className="anim-fade-up">
+        <PageHeader title="Website & app builder" subtitle="Build it as a flowchart: pages are boxes and buttons are arrows between them. SketchFlow turns the flowchart into a real, working site — buttons do what the arrows say, forms validate and save, lists add, edit, delete and search." />
+        {current?.site && forceNew && <Callout className="mb-3" tone="info" action={<Button size="sm" onClick={() => navigate('/site')}>Back to {current.name}</Button>}>Starting a new site. Your current project stays as it is.</Callout>}
+        {interview
+          ? <>
+              <Button size="sm" variant="ghost" className="mb-2" onClick={() => setInterview(false)}>← Back to flowchart starters</Button>
+              <SiteInterview key={idea + String(forceNew)} initialIdea={idea} onFinish={(p, i) => void finish(p, i)} />
+            </>
+          : <SiteStart key={idea} initialIdea={idea} onCreate={(p, i) => void finish(p, i)} onInterview={() => setInterview(true)} />}
       </div>
     );
   }
 
-  const setPlan = (p: SitePlan) => updateProject({ site: p });
+  const setPlan = (p: SitePlan) => updateProject((cur) => ({ site: p, ...(isSiteFlow(cur.workflow) ? { workflow: siteToWorkflow(p) } : {}) }));
   const slugs = pageSlugs(plan);
   const page = plan.pages[Math.min(pageIdx, plan.pages.length - 1)];
   const stale = !current!.generatedAt || current!.updatedAt - current!.generatedAt > 1500;
@@ -74,9 +94,10 @@ export default function SiteBuilder() {
         subtitle={`${plan.kind === 'app' ? 'App' : 'Website'} · ${plan.pages.length} ${plan.pages.length === 1 ? 'page' : 'pages'}${stale ? ' · code not generated for the latest changes' : ' · code up to date'}`}
         actions={
           <div className="flex flex-wrap items-center gap-1.5">
-            <Select aria-label="Code type" className="w-auto" value={current!.stack === 'react' || current!.stack === 'react-ts' ? 'react' : 'html'} onChange={(e) => updateProject({ stack: e.target.value as StackId })}>
+            <Select aria-label="Code type" className="w-auto" value={current!.stack === 'react' || current!.stack === 'react-ts' ? current!.stack : 'html'} onChange={(e) => updateProject({ stack: e.target.value as StackId })}>
               <option value="html">HTML / CSS / JS</option>
-              <option value="react">React (Vite)</option>
+              <option value="react">React + JavaScript</option>
+              <option value="react-ts">React + TypeScript</option>
             </Select>
             <Button icon={<Palette className="h-4 w-4" />} onClick={() => setStyleOpen(true)}>Look & name</Button>
             <Button variant="primary" icon={<Code2 className="h-4 w-4" />} onClick={() => generate()}>{stale ? 'Generate code' : 'Regenerate'}</Button>
@@ -95,17 +116,29 @@ export default function SiteBuilder() {
           <Button size="sm" onClick={() => navigate('/export')}>Download ZIP</Button>
         </div>
       )}
-      <Tabs className="mb-3 lg:hidden" value={tab} onChange={setTab} items={[{ id: 'edit', label: 'Edit', icon: <LayoutTemplate className="h-3.5 w-3.5" /> }, { id: 'preview', label: 'Preview', icon: <PlayCircle className="h-3.5 w-3.5" /> }]} />
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <div className={tab === 'edit' ? 'min-w-0' : 'hidden min-w-0 lg:block'}>
-          <SiteEditor plan={plan} onChange={setPlan} pageIdx={pageIdx} setPageIdx={setPageIdx} idea={current!.description} />
-          <div className="mt-3 flex flex-wrap gap-2">
-            <Button size="sm" variant="ghost" icon={<RotateCcw className="h-4 w-4" />} onClick={() => navigate('/site?new=1')}>Plan a new site</Button>
+      <Tabs className="mb-3 lg:hidden" value={tab} onChange={(t) => { setTab(t); if (t !== 'preview') setLeft(t); }} items={[{ id: 'flow', label: 'Flowchart', icon: <Workflow className="h-3.5 w-3.5" /> }, { id: 'preview', label: 'Preview', icon: <PlayCircle className="h-3.5 w-3.5" /> }, { id: 'list', label: 'Page list', icon: <LayoutList className="h-3.5 w-3.5" /> }]} />
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+        <div className={tab === 'preview' ? 'hidden min-w-0 lg:block' : 'min-w-0'}>
+          <div className="mb-2 hidden lg:block"><Tabs value={left} onChange={setLeft} items={[{ id: 'flow', label: 'Flowchart', icon: <Workflow className="h-3.5 w-3.5" /> }, { id: 'list', label: 'Page list', icon: <LayoutList className="h-3.5 w-3.5" /> }]} /></div>
+          {left === 'flow' ? (
+            <Card className="flex h-[calc(100dvh-13.5rem)] min-h-[420px] overflow-hidden md:h-[calc(100dvh-10rem)] lg:h-[calc(100dvh-13rem)]">
+              <SiteMapEditor plan={plan} onChange={setPlan} className="h-full w-full" />
+            </Card>
+          ) : (
+            <div className="anim-fade-in">
+              <SiteEditor plan={plan} onChange={setPlan} pageIdx={pageIdx} setPageIdx={setPageIdx} idea={current!.description} />
+            </div>
+          )}
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            {stale && <p className="text-[12px] text-neutral-500">When the flowchart looks right, press <strong>Generate code</strong>.</p>}
+            <Button size="sm" variant="ghost" className="ml-auto" icon={<RotateCcw className="h-4 w-4" />} onClick={() => navigate('/site?new=1')}>Start a new site</Button>
           </div>
         </div>
-        <Card className={`${tab === 'preview' ? '' : 'hidden lg:flex'} h-[72vh] overflow-hidden lg:sticky lg:top-2`}>
-          <SitePreview plan={plan} pageSlug={page ? slugs.get(page.id) : undefined} className="h-full w-full" />
-        </Card>
+        <div className={`${tab === 'preview' ? 'flex' : 'hidden lg:flex'} min-w-0 flex-col gap-2 lg:sticky lg:top-2 lg:self-start`}>
+          <Card className="flex h-[calc(100dvh-9.5rem)] min-h-[440px] overflow-hidden lg:h-[calc(100dvh-10.5rem)]">
+            <SitePreview plan={plan} pageSlug={left === 'list' && page ? slugs.get(page.id) : undefined} className="h-full w-full" />
+          </Card>
+        </div>
       </div>
       <Modal open={styleOpen} onClose={() => setStyleOpen(false)} title="Look & name" footer={<Button variant="primary" onClick={() => setStyleOpen(false)}>Done</Button>}>
         <StyleEditor plan={plan} onChange={setPlan} />

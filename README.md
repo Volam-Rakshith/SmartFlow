@@ -6,7 +6,7 @@ SketchFlow is a visual software-development environment that runs entirely on yo
 
 **idea → requirements → technology choice → editable flowchart → generated source code → editing → testing → live preview → ZIP download**
 
-For websites and apps there is a second path: **idea → page-by-page interview (pages, content, every button and what it does, look) → visual builder with live preview → real working HTML/CSS/JS or React project**.
+For websites and apps there is a second path: **starter or one-line idea → page flowchart (pages are boxes, buttons are arrows) → live preview → real working HTML/CSS/JS or React project** — built by dragging and tapping, with almost no typing.
 
 The same code base ships as a **web app** (GitHub Pages), an **Android app** (Capacitor) and a **Windows app** (Electron).
 
@@ -14,8 +14,8 @@ The same code base ships as a **web app** (GitHub Pages), an **Android app** (Ca
 
 | Area | What you get |
 |---|---|
-| **AI Assistant (planning guide)** | Guides you and turns the chat into a flowchart (“Make a flowchart”) or a page plan (“Plan pages”). It never writes code — replies are filtered so code blocks are removed; the code is generated from the flowchart or site plan. A new chat opens every time the app starts; earlier chats are in **History** (open, rename, delete). Local LLM chat via WebLLM (WebGPU). *Quick AI* is Qwen2.5 0.5B (~278 MB) and *Advanced AI* is Qwen2.5 1.5B (~869 MB); other models are optional. Nothing downloads until you click. You see real progress and can cancel or retry. Models are cached and your preference is remembered. When no model is loaded, the app says so and never fakes a reply. |
-| **Website & App Builder** | Page-by-page interview that works without AI: which pages, what is on each (banner, text, cards, gallery, FAQ, pricing, numbers, contact details, validated forms, managed lists), every button and its action (open a page, link, email, call, show a message, dark mode, scroll to top) and the look (theme, accent, font, menu top/bottom/side, corners). Every question has a suggestion and can be skipped. Then a visual editor with a live, working preview. Output: hash-routed multi-page site; forms validate (required, email, number), block bots and save to localStorage; lists support add, edit, delete and search; README lists every page and what each button does. |
+| **AI Assistant (planning guide & app tutor)** | Guides you and turns the chat into a flowchart (“Make a flowchart”) or a page plan (“Plan pages”). It also teaches the app: “Show me around”, “How do I make a flowchart?”, “How do I make my website interactive?”, preview/test, export, Sketch2Code. “Check my flowchart” lists the open project’s real problems and how to fix each one. Help answers work without a model (built-in guide with shortcut buttons). With a model, the guide is part of its instructions, and newcomers get a tour the first time a model finishes loading. The Code Editor AI panel explains files and answers app questions too. It never writes code — replies are filtered so code blocks are removed; the code is generated from the flowchart or site plan. A new chat opens every time the app starts; earlier chats are in **History** (open, rename, delete). Local LLM chat via WebLLM (WebGPU). *Quick AI* is Qwen2.5 0.5B (~278 MB) and *Advanced AI* is Qwen2.5 1.5B (~869 MB); other models are optional. Nothing downloads until you click. You see real progress and can cancel or retry. Models are cached and your preference is remembered. When no model is loaded, the app says so and never fakes a reply. |
+| **Website & App Builder** | Flowchart-to-code for websites and apps, built mostly by dragging and tapping. Start from a starter (Business, Restaurant / café, Portfolio, Shop, To-do app or Blank), from a one-line idea, or from the optional page-by-page interview. Every **page is a box** listing its sections and buttons, and every **button is an arrow**. Drag from the dot under a page onto another page to add a button that opens it. Drag a button’s own dot to point it somewhere else. Drop on empty space to create a new linked page. Drag the start arrow to choose the first page. Tap a page to edit its content in a side panel (a bottom sheet on phones): banner, text, cards, gallery, FAQ, pricing, numbers, contact details, validated forms, managed lists. Tap an arrow to rename the button or change it. Pick buttons from a list: open a page, link, email, call, show a message, dark mode or back to top. There are 16 page presets, plus Undo/Redo, Tidy and Fit; page positions are saved with the project. A live, working preview and a **Saved data** view show what forms and lists stored while testing. Code type: HTML/CSS/JS, React + JavaScript or React + TypeScript (typed `.tsx`, strict `tsconfig`). Output is a hash-routed multi-page site. Forms validate (required, email, number) and save to localStorage; nothing is emailed or sent. Lists support add, edit, delete and search. The README lists every page and what each button does. |
 | **Requirement analysis** | A deterministic, rule-based analyser extracts features, data entities, reports and third-party services. It then recommends a stack (HTML/CSS/JS, React, React + TS, Node JS/TS, Python, Flask, Django) with a reason. You can override everything, and unsupported combinations are flagged. |
 | **Flowchart editor** | React Flow with 12 node types: Start, End, Input, Output, Process, Decision, Condition, Loop, Validation, Function, Subprocess and Connector. Also: drag and drop, connect, edit, delete, undo/redo, auto-layout, zoom and pan, touch support, and validation (unreachable nodes, missing branches, dead ends). Build a chart from plain-English text, and export it as PNG or SVG. A one-line idea such as “make a calculator”, “BMI calculator”, “even or odd” or “number guessing game” uses one of 18 built-in starter recipes, so the program works straight away; other ideas (e.g. “portfolio website”) get no flowchart instead of a box full of TODOs. |
 | **Sketch2Code** | OpenCV.js finds shapes and arrows and Tesseract.js reads the text, entirely in the browser. The image is never uploaded. You always get a correction view (shape types, labels, connections, yes/no branches) before anything is created. |
@@ -48,6 +48,12 @@ Requirements: Node.js 20+. Local AI needs a browser with WebGPU (recent Chrome o
 | `VITE_WEB3FORMS_ACCESS_KEY` | Web3Forms access key. Leave empty and the feedback form explains that sending isn't configured; drafts are still kept. |
 | `VITE_FEEDBACK_ENDPOINT` | Optional endpoint override (default `https://api.web3forms.com/submit`). |
 | `VITE_BASE` | Asset base path (default `./`, which works for GitHub Pages sub-paths together with the hash router). |
+
+### Loading animation (your own video)
+
+Put a video at `public/brand/loading.mp4` and rebuild. It then replaces the logo on the startup splash and on in-app loading screens. It always plays **muted** and looped, inline on phones. Nothing else is needed: the build detects the file, and with no file the breathing logo is used.
+
+If the subject isn't in the middle of the video, set the point to centre on in `src/config/loading-video.json`. `focusX` / `focusY` are percentages of the video's width and height: `50,50` is the middle, and e.g. `30,45` centres a subject that sits left of centre and a bit high. `zoom` (1 = fit height, 1.3 = 30 % closer) and `size` (splash box in px) are set there too. Keep the file small (a few seconds, under ~2 MB, H.264 MP4), because the splash loads it before the app starts.
 
 Web3Forms access keys are designed to be public (they only allow sending mail *to you*). In CI, store the key as the repository secret `VITE_WEB3FORMS_ACCESS_KEY`.
 
@@ -107,13 +113,14 @@ Desktop security:
 
 ## Tests
 
-`npm test` runs Vitest (60 tests):
+`npm test` runs Vitest (90 tests: 89 run, plus 1 Django test that is skipped when Django isn't installed):
 
 - Engine: IR, expressions, NL→flowchart, validation and layout.
 - Generators: all 8 stacks produce complete projects, every JS/TS/JSX/JSON file parses, and all Python files `py_compile`. The generated Django app passes create/edit/delete through the test client. The generated Python CLI runs with piped input; the JS and TS CLIs run inside the in-app console runtime (add a record, save it); and the React bundle builds for the preview.
 - Starter recipes and idea detection: each of the 18 built-in recipes builds a warning-free flowchart whose generated code runs with scripted input; app ideas never become TODO-only flowcharts.
 - Feedback window logic: quota detection, no lock on network/key/429 errors, month rollover, back-off and spam guards.
 - Project import sanitisation and IndexedDB persistence.
+- Website builder: page/button/look parsing, generated sites in all three code types, and the flowchart editing operations (link pages, re-target an arrow, drop to create a linked page, delete a page and its buttons, action buttons, start arrow, tidy layout, positions surviving save/load).
 
 See `docs/TESTING.md` for what was verified manually in a real browser, and what was not.
 
@@ -123,13 +130,13 @@ See `docs/TESTING.md` for what was verified manually in a real browser, and what
 src/
   engine/        IR, expression parser, NL→flow, validation, layout, requirements, stacks, integrations
   engine/codegen deterministic project generators for 8 stacks
-  engine/site    website/app plan model, page-by-page interview parsing, HTML and React site generators
+  engine/site    website/app plan model, flowchart editing (graph.ts), interview parsing, HTML and React site generators
   ai/            WebLLM engine (Web Worker), device detection, assistant prompts
   run/           sandboxed runners: preview bundler, JS/Python console workers, workflow tests
   sketch/        OpenCV.js + Tesseract.js recognition
   feedback/      Web3Forms service with monthly window logic
   evolve/        opt-in anonymous usage statistics
-  pages/         the 13 screens; components/ shared UI (site/ = builder, Loading.tsx = loading ticker + mini-game)
+  pages/         the 13 screens; components/ shared UI (site/ = builder, Loading.tsx = loading ticker, loading video/logo and the Calm Bubbles mini-game)
   platform/      web / Android / Electron adapters
 electron/        desktop shell (main, preload, builder config, assets/ = app icons)
 android/         Capacitor Android project

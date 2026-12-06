@@ -1,6 +1,6 @@
 import { WaitCompanion } from '../components/Loading';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CheckCircle2, Monitor, Play, Plus, RotateCcw, Smartphone, Square, Tablet, Trash2, XCircle, FlaskConical, Terminal, AppWindow } from 'lucide-react';
+import { CheckCircle2, Database, Monitor, Play, Plus, RotateCcw, Smartphone, Square, Tablet, Trash2, XCircle, FlaskConical, Terminal, AppWindow } from 'lucide-react';
 import { useApp } from '../store/app';
 import { STACKS } from '../engine/stacks';
 import { buildWebPreview } from '../run/preview';
@@ -9,7 +9,8 @@ import type { RunHandle } from '../run/console';
 import { runWorkflowTest } from '../run/workflowTest';
 import type { WorkflowTestCase, WorkflowTestResult } from '../run/workflowTest';
 import { hasMeaningfulWorkflow } from '../engine/codegen';
-import { Badge, Button, Callout, EmptyState, Input, Select, Tabs, Textarea } from '../components/ui';
+import { Badge, Button, Callout, EmptyState, Input, Modal, Select, Tabs, Textarea } from '../components/ui';
+import { SavedDataView, savedCount, savedGroups } from '../components/site/SavedData';
 import { cx, errorMessage, uid } from '../lib/utils';
 import { kvGet, kvSet } from '../lib/db';
 import { navigate } from '../lib/router';
@@ -35,6 +36,8 @@ function WebPreview() {
   const html = useRef<string>('');
   const storage = useRef<Record<string, string>>({});
   const lastBeat = useRef(0);
+  const [dataOpen, setDataOpen] = useState(false);
+  const [, setStoreVersion] = useState(0);
 
   const build = useCallback(async () => {
     setStatus('building');
@@ -66,6 +69,7 @@ function WebPreview() {
       else if (d.type === 'console') setLogs((l) => [...l.slice(-300), { level: String(d.level), text: String(d.text).slice(0, 4000) }]);
       else if (d.type === 'storage' && typeof d.key === 'string') {
         if (d.value === null) delete storage.current[d.key]; else storage.current[d.key] = String(d.value).slice(0, 1_000_000);
+        setStoreVersion((v) => v + 1);
       }
     };
     window.addEventListener('message', onMsg);
@@ -86,12 +90,17 @@ function WebPreview() {
   }, [status, nonce, timeoutMs]);
 
   const width = size === 'phone' ? 390 : size === 'tablet' ? 820 : '100%';
+  // Sites from the builder: show what was saved by forms and lists while testing.
+  const groups = project.site ? savedGroups(project.site, storage.current) : [];
+  const saved = savedCount(groups);
   return (
     <div className="flex h-full flex-col">
+      <Modal open={dataOpen} onClose={() => setDataOpen(false)} title="Saved in the preview"><SavedDataView groups={groups} /></Modal>
       <div className="flex shrink-0 flex-wrap items-center gap-1 border-b border-neutral-200 px-2 py-1.5 dark:border-neutral-800">
         <Button size="sm" variant="primary" icon={<RotateCcw className="h-4 w-4" />} onClick={() => void build()}>Reload</Button>
         <Button size="sm" variant="ghost" icon={<Square className="h-4 w-4" />} disabled={status !== 'running'} onClick={() => setStatus('stopped')}>Stop</Button>
-        <Button size="sm" variant="ghost" onClick={() => { storage.current = {}; void build(); }} title="Clears the preview's localStorage data">Reset data</Button>
+        <Button size="sm" variant="ghost" onClick={() => { storage.current = {}; setStoreVersion((v) => v + 1); void build(); }} title="Clears the preview's localStorage data">Reset data</Button>
+        {groups.length > 0 && <Button size="sm" variant="ghost" icon={<Database className="h-4 w-4" />} onClick={() => setDataOpen(true)}>Saved data{saved ? ` (${saved})` : ''}</Button>}
         <div className="ml-auto flex items-center gap-1">
           {([['desktop', <Monitor key="d" className="h-4 w-4" />], ['tablet', <Tablet key="t" className="h-4 w-4" />], ['phone', <Smartphone key="p" className="h-4 w-4" />]] as const).map(([s, icon]) => (
             <Button key={s} size="sm" variant={size === s ? 'subtle' : 'ghost'} icon={icon} onClick={() => setSize(s)} aria-label={`${s} width`} />

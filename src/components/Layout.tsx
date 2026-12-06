@@ -31,7 +31,8 @@ export const NAV_SECONDARY: NavItem[] = [
   { path: '/feedback', label: 'Feedback & Support', icon: <LifeBuoy className="h-4 w-4" /> },
   { path: '/about', label: 'About & Privacy', icon: <Info className="h-4 w-4" /> },
 ];
-const MOBILE_TABS = ['/', '/assistant', '/flow', '/code'];
+const MOBILE_TABS = ['/', '/assistant', '/site', '/code'];
+const SHORT_LABEL: Record<string, string> = { '/': 'Home', '/assistant': 'AI', '/site': 'Builder', '/code': 'Code' };
 
 function useDark() {
   const theme = useApp((s) => s.settings.theme);
@@ -115,7 +116,8 @@ export function Layout({ path, children }: { path: string; children: ReactNode }
     navigate(item.path);
   };
   const cycleTheme = () => setSettings({ theme: theme === 'system' ? (dark ? 'light' : 'dark') : theme === 'dark' ? 'light' : 'dark' });
-  const fullBleed = ['/flow', '/code', '/preview'].includes(path);
+  // Website projects show the builder (a normal scrolling page) under /flow.
+  const fullBleed = ['/code', '/preview'].includes(path) || (path === '/flow' && !current?.site);
 
   return (
     <div className="flex h-full w-full overflow-hidden">
@@ -165,7 +167,7 @@ export function Layout({ path, children }: { path: string; children: ReactNode }
         </header>
 
         <main id="main" className={cx('min-h-0 flex-1', fullBleed ? 'overflow-hidden' : 'thin-scroll overflow-y-auto')}>
-          {fullBleed ? children : <div className="mx-auto w-full max-w-6xl px-3 py-4 pb-24 sm:px-6 sm:py-6 md:pb-8">{children}</div>}
+          {fullBleed ? <div key={path} className="anim-fade-in h-full">{children}</div> : <div key={path} className="anim-fade-up mx-auto w-full max-w-6xl px-3 py-4 pb-24 sm:px-6 sm:py-6 md:pb-8">{children}</div>}
         </main>
 
         {/* Mobile bottom navigation */}
@@ -175,7 +177,7 @@ export function Layout({ path, children }: { path: string; children: ReactNode }
               const it = NAV.find((n) => n.path === p)!;
               return (
                 <button key={p} onClick={() => go(it)} aria-current={isActive(p) ? 'page' : undefined} className={cx('flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium', isActive(p) ? 'text-accent-600 dark:text-accent-400' : 'text-neutral-500')}>
-                  {it.icon}<span>{it.label.split(' ')[0] === 'AI' ? 'AI' : it.label.split(' ')[0]}</span>
+                  {it.icon}<span>{SHORT_LABEL[p] ?? it.label.split(' ')[0]}</span>
                 </button>
               );
             })}
@@ -203,7 +205,7 @@ export function Layout({ path, children }: { path: string; children: ReactNode }
       {/* Toasts */}
       <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-20 z-50 flex flex-col items-center gap-2 px-3 md:bottom-4 md:items-end md:pr-4">
         {toasts.map((t) => (
-          <div key={t.id} className={cx('pointer-events-auto flex max-w-md items-start gap-2 rounded-lg border px-3 py-2 text-[13px] shadow-lg', t.kind === 'error' ? 'border-red-200 bg-red-50 text-red-900 dark:border-red-900 dark:bg-red-950 dark:text-red-100' : t.kind === 'success' ? 'border-neutral-900 bg-neutral-900 text-white dark:border-neutral-100 dark:bg-white dark:text-neutral-900' : t.kind === 'warning' ? 'border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-100' : 'border-neutral-200 bg-white text-neutral-900 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100')}>
+          <div key={t.id} className={cx('anim-toast pointer-events-auto flex max-w-md items-start gap-2 rounded-lg border px-3 py-2 text-[13px] shadow-lg', t.kind === 'error' ? 'border-red-200 bg-red-50 text-red-900 dark:border-red-900 dark:bg-red-950 dark:text-red-100' : t.kind === 'success' ? 'border-neutral-900 bg-neutral-900 text-white dark:border-neutral-100 dark:bg-white dark:text-neutral-900' : t.kind === 'warning' ? 'border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-100' : 'border-neutral-200 bg-white text-neutral-900 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100')}>
             <span className="flex-1">{t.text}</span>
             {t.action && <button className="font-semibold underline" onClick={() => { t.action!.run(); dismiss(t.id); }}>{t.action.label}</button>}
             <button onClick={() => dismiss(t.id)} aria-label="Dismiss"><X className="h-3.5 w-3.5" /></button>

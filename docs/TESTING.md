@@ -2,6 +2,28 @@
 
 This file separates what was actually verified from what was not. Last updated with build 0.1.0.
 
+## Round 4 (flowchart-to-code builder, calm game, motion, loading video) — headless Chromium via Playwright, 390 px
+
+- **Start:** Home → “Website or app” → starter picker (6 starters with mini flowcharts) → Restaurant / café → the builder opens on the **Flowchart** tab with 4 page boxes. After the fit-on-load fix the whole chart (start pill, Home, Menu, Book now) fits the phone screen.
+- **Toolbar Page → Gallery preset** added a 5th page, opened its bottom sheet and kept the page above the sheet. **Section** added a section. **Add button → Home** added an arrow (edges 3 → 4). **Add button → Email** added an action box.
+- **Drag from a page’s bottom dot to empty canvas** opened “Add a page”. Choosing FAQ made 6 pages, and **Undo** went back to 5. **Tidy** re-arranged the chart. Tapping an arrow opened “Button on …” for editing.
+- **Preview** tab showed the working site; **Generate code** generated the project. `#/flow` for a site project shows the same flowchart builder.
+- **Calm Bubbles** (rendered on a scratch page): “Relax while you wait” opens it. Bubbles drift up; 5 taps → “5 popped”, saved in localStorage. No timer, score target or game over.
+- **Loading video:** a build with a placeholder `public/brand/loading.mp4` put a muted, looping `<video>` into the splash. A build without it keeps the logo. The real video has **not** been seen yet (not received), so its centring values are still at the default (middle).
+- `tsc`, `eslint src`, 90 Vitest tests (89 passed, 1 skipped) and `vite build` passed. No page or console errors during the run.
+- **Not tested here:** dragging on a real touch screen (the test used mouse events at phone size), and the reduced-motion setting on a device.
+
+## Round 3 (site flowchart, React + TypeScript, app guide, mobile bar) — headless Chromium via Playwright, 390 px
+
+- **Bottom bar:** Home · AI · Builder · Code · More; tapping Builder opens `#/site`. Flowchart Editor stays under More.
+- **Plan as a flowchart before generating:** “An app to track my expenses” → Skip the rest → the interview shows the visitor flowchart; “Open in the builder” lands on the Flowchart tab (no code generated yet). Page width stayed 390 px.
+- **Live preview + Saved data:** Expenses page → added “Lunch / 120 / 2026-12-04” → 1 row; the **Saved data** dialog listed it (and an empty Income list).
+- **React + TypeScript:** Code type → React + TypeScript → Generate code → “Generated 17 files”; the Code Editor shows `Sections.tsx`, `tsconfig.json`, no `.jsx` files; badge “React + TS”. Separately, a plan with **every section type** and side navigation was generated as React + TS and passed `tsc` (strict) and `vite build`.
+- **Flowchart Editor** opened the site flowchart (19 nodes).
+- **App guide without a model:** “Show me around” → tour with “Plan a website” / “New project” buttons and no “Make a flowchart” button; “Check my flowchart for problems” → “I checked the flowchart of Expense Tracker … No blocking problems”; a real idea afterwards still offered “Plan pages”. Code Editor AI panel (no model) answered “How do I preview and test my project?”.
+- No page errors or console errors during the run.
+- **Not tested here:** the guide answers of a real loaded model (no WebGPU in headless Chromium) and the first-run tour that appears after a model loads.
+
 ## Round 2 (SketchFlow rename, site builder, chat history) — headless Chromium via Playwright
 
 - **Website interview (390 px phone):** “A website for my bakery called Sweet Crumbs” → pages Home, Menu, Gallery, Contact → Home content “a big banner, our specials cards and a FAQ” → buttons “See menu → Menu page / Call us → call +91 98765 43210 / Hello → shows "Fresh bread daily!"” → suggestion for Menu → skip → “skip the rest”. The plan summary listed every button with its action.
@@ -17,7 +39,7 @@ This file separates what was actually verified from what was not. Last updated w
 - "Make a calculator" → built-in Calculator flowchart (22 nodes, valid), no warning banner.
 - "make a bmi calculator" → Run in Preview (Python via Pyodide): input 70 and 1.75 printed "Your BMI is 22.9" and "Category: Normal weight".
 
-## Automated (`npm test`, Vitest — 77 tests: 76 passing, 1 Django test skipped when Django isn't installed)
+## Automated (`npm test`, Vitest — 90 tests: 89 passing, 1 Django test skipped when Django isn't installed)
 
 - **Site builder (12):** page/section/button/style parsing from free-text answers, real button actions (page, email, call, link, theme, message), every generated page and nav link, HTML-escaping, `app.js` parses, managed lists for app pages, every React file parses, broken buttons/empty forms block generation, untrusted plans are sanitised.
 - **Assistant (6):** code is removed from model replies (fenced and unfenced), the system prompt forbids code and points to “Make a flowchart” / “Plan pages”, chat titles, comma-separated steps become separate flowchart steps.

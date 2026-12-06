@@ -27,6 +27,7 @@ import { isModelReady, chatComplete, useAi } from '../ai/engine';
 import { stepsPrompt, extractSteps } from '../ai/assistant';
 import { slugify } from '../engine/codegen/shared';
 import { track } from '../evolve/stats';
+import SiteBuilder from './SiteBuilder';
 
 const nodeTypes = { fg: FlowNode };
 const BRANCH_LABEL: Record<string, string> = { yes: 'yes', no: 'no' };
@@ -392,12 +393,6 @@ function Editor() {
 
   return (
     <div className="flex h-full flex-col">
-      {project.site && (
-        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-neutral-200 bg-neutral-50 px-3 py-1.5 text-[12px] dark:border-neutral-800 dark:bg-neutral-900">
-          <span>This project’s code comes from its page-by-page site plan. Use this flowchart to plan logic; edit pages and buttons in the builder.</span>
-          <button className="font-semibold underline" onClick={() => navigate('/site')}>Open Website & App Builder</button>
-        </div>
-      )}
       {/* Toolbar */}
       <div className="flex shrink-0 items-center gap-1 overflow-x-auto border-b border-neutral-200 bg-white px-2 py-1.5 dark:border-neutral-800 dark:bg-neutral-900">
         <div className="flex items-center gap-1" role="toolbar" aria-label="Add node">
@@ -492,6 +487,9 @@ function Editor() {
 }
 
 export default function FlowEditor() {
+  // Websites and apps are built as a page flowchart in the builder; programs use the logic flowchart.
+  const isSite = useApp((s) => !!s.current?.site);
+  if (isSite) return <SiteBuilder />;
   return (
     <ReactFlowProvider>
       <Editor />

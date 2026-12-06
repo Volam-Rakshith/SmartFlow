@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Bot, Code2, FolderOpen, HardDrive, Plus, ScanLine, Workflow, ArrowRight } from 'lucide-react';
+import { Bot, Code2, FolderOpen, HardDrive, LayoutTemplate, ScanLine, Workflow, ArrowRight } from 'lucide-react';
 import { useApp } from '../store/app';
 import { navigate } from '../lib/router';
 import { Badge, Button, Card, CardHeader, Callout, EmptyState, PageHeader } from '../components/ui';
@@ -23,10 +23,10 @@ export default function Dashboard() {
 
   const open = async (id: string, path = '/code') => { if (await openProject(id)) navigate(path); };
   const actions = [
-    { title: 'Describe an idea', text: 'Chat with the assistant; it plans and creates the project.', icon: <Bot className="h-5 w-5" />, path: '/assistant' },
-    { title: 'New project', text: 'Pick a technology and features with a short form.', icon: <Plus className="h-5 w-5" />, path: '/new' },
-    { title: 'Draw a flowchart', text: 'Design the logic visually and generate code from it.', icon: <Workflow className="h-5 w-5" />, path: '/new?mode=flow' },
-    { title: 'Scan a sketch', text: 'Turn a photo of a hand-drawn flowchart into an editable one.', icon: <ScanLine className="h-5 w-5" />, path: '/sketch' },
+    { title: 'Website or app', text: 'Draw it as a flowchart — pages are boxes, buttons are arrows — and get a real working site.', icon: <LayoutTemplate className="h-5 w-5" />, path: '/site?new=1' },
+    { title: 'Program flowchart', text: 'Design the logic with flowchart shapes and generate code from it.', icon: <Workflow className="h-5 w-5" />, path: '/new?mode=flow' },
+    { title: 'Scan a sketch', text: 'Photo of a hand-drawn flowchart → an editable flowchart.', icon: <ScanLine className="h-5 w-5" />, path: '/sketch' },
+    { title: 'Ask the guide', text: 'Plan an idea, get it drawn as a flowchart, or learn how the app works.', icon: <Bot className="h-5 w-5" />, path: '/assistant' },
   ];
   const usedPct = usage && usage.quota ? usage.usage / usage.quota : 0;
 
@@ -35,14 +35,14 @@ export default function Dashboard() {
       <PageHeader title={`Welcome to ${BRAND.name}`} subtitle={BRAND.tagline} />
       {!settings.onboarded && (
         <Callout tone="info" className="mb-4" title="How it works" action={<Button size="sm" onClick={() => setSettings({ onboarded: true })}>Got it</Button>}>
-          Describe what you want to build → review the plan and technology → edit the flowchart → generate code → test it in the preview → download a ZIP. Everything runs on your device; projects are stored locally in this browser/app. The AI model is optional and only downloaded when you choose to.
+          Make a flowchart (draw it, scan a sketch, or let the guide draft it) → SketchFlow generates the code → test it in the preview → download a ZIP. For websites and apps the flowchart is your pages and buttons. Everything runs on your device; projects are stored locally in this browser/app. The AI model is optional and only downloaded when you choose to.
         </Callout>
       )}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="stagger grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {actions.map((a) => (
-          <button key={a.title} onClick={() => navigate(a.path)} className="group rounded-xl border border-neutral-200 bg-white p-4 text-left transition-colors hover:border-accent-300 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:border-accent-700">
+          <button key={a.title} onClick={() => navigate(a.path)} className="sf-card group rounded-xl border border-neutral-200 bg-white p-4 text-left dark:border-neutral-800 dark:bg-neutral-900">
             <div className="mb-2 inline-flex rounded-lg bg-accent-50 p-2 text-accent-600 dark:bg-accent-700/20 dark:text-accent-300">{a.icon}</div>
-            <div className="flex items-center gap-1 text-sm font-semibold">{a.title}<ArrowRight className="h-3.5 w-3.5 opacity-0 transition-opacity group-hover:opacity-100" /></div>
+            <div className="flex items-center gap-1 text-sm font-semibold">{a.title}<ArrowRight className="h-3.5 w-3.5 -translate-x-1 opacity-0 transition-all group-hover:translate-x-0 group-hover:opacity-100" /></div>
             <div className="mt-0.5 text-[13px] text-neutral-500 dark:text-neutral-400">{a.text}</div>
           </button>
         ))}

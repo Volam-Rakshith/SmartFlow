@@ -35,7 +35,8 @@ export interface Section {
   itemName: string;
 }
 
-export interface SitePage { id: string; name: string; sections: Section[] }
+/** x / y: position of the page box in the website flowchart. */
+export interface SitePage { id: string; name: string; sections: Section[]; x?: number; y?: number }
 
 export interface SiteStyle {
   theme: 'light' | 'dark';
@@ -131,7 +132,8 @@ export function coerceSitePlan(raw: unknown): SitePlan | undefined {
         submitLabel: str(s.submitLabel, 40), successMessage: str(s.successMessage, 200), itemName: str(s.itemName, 40),
       });
     });
-    return { id: str(p.id, 40) || sid('p'), name: str(p.name, 40) || 'Page', sections };
+    const pos = Number.isFinite(p.x) && Number.isFinite(p.y) ? { x: Math.round(Number(p.x)), y: Math.round(Number(p.y)) } : {};
+    return { id: str(p.id, 40) || sid('p'), name: str(p.name, 40) || 'Page', sections, ...pos };
   });
   if (!pages.length) return undefined;
   const st = (r.style ?? {}) as Record<string, unknown>;

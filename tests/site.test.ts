@@ -128,3 +128,43 @@ describe('site generator', () => {
     expect(coerceSitePlan({ pages: [] })).toBeUndefined();
   });
 });
+
+describe('site plan as a flowchart and TypeScript output', () => {
+  it('turns every page and button into a valid flowchart', async () => {
+    const { siteToWorkflow, isSiteFlow } = await import('../src/engine/site/siteFlow');
+    const { validateWorkflow } = await import('../src/engine/validate');
+    for (const idea of ['A website for my bakery called Sweet Crumbs', 'An app to track my expenses', 'landing page for my app']) {
+      const plan = planFromIdea(idea);
+      const wf = siteToWorkflow(plan);
+      const v = validateWorkflow(wf);
+      expect(v.issues.filter((i) => i.severity === 'error')).toEqual([]);
+      expect(isSiteFlow(wf)).toBe(true);
+      for (const p of plan.pages) expect(wf.nodes.some((n) => n.label.startsWith(`${p.name} page`))).toBe(true);
+      for (const b of plan.pages.flatMap((p) => p.sections.flatMap((s) => s.buttons))) expect(wf.nodes.some((n) => n.label === `Taps “${b.label}”?`)).toBe(true);
+    }
+    const plan = samplePlan();
+    plan.pages[0].sections.push(newSection('form', { heading: 'Order', fields: [{ label: 'Email', type: 'email', required: true }] }));
+    const wf = siteToWorkflow(plan);
+    expect(wf.nodes.some((n) => n.kind === 'validation' && /email valid/.test(n.label))).toBe(true);
+    expect(isSiteFlow({ version: 1, nodes: [...wf.nodes, { id: 'n1', kind: 'process', label: 'mine', x: 0, y: 0 }], edges: wf.edges })).toBe(false);
+  });
+
+  it('generates a typed React + TypeScript project', () => {
+    const plan = samplePlan();
+    plan.pages[1].sections.push(newSection('list', { heading: 'Orders', itemName: 'Order', fields: [{ label: 'Customer', type: 'text', required: true }, { label: 'Paid', type: 'checkbox', required: false }] }));
+    const { files, warnings } = generateSite(plan, 'react-ts');
+    expect(warnings.join(' ')).not.toMatch(/JavaScript \(JSX\)/);
+    expect(Object.keys(files).some((f) => f.endsWith('.jsx'))).toBe(false);
+    expect(files['tsconfig.json']).toContain('"strict": true');
+    expect(files['package.json']).toContain('"typescript"');
+    expect(files['index.html']).toContain('/src/main.tsx');
+    expect(files['src/components/Sections.tsx']).toContain('interface FieldsProps');
+    for (const [f, code] of Object.entries(files)) if (/\.tsx?$/.test(f) && !f.endsWith('.d.ts')) {
+      const out = transform(code, { transforms: ['typescript', 'imports', ...(f.endsWith('x') ? (['jsx'] as const) : [])], jsxRuntime: 'classic', production: true, filePath: f }).code;
+      new Function('require', 'exports', 'module', 'React', out);
+    }
+    // The JavaScript variant has no type syntax left.
+    const js = generateSite(plan, 'react').files;
+    expect(js['src/components/Sections.jsx']).not.toMatch(/interface |: FieldDef|<Values>/);
+  });
+});

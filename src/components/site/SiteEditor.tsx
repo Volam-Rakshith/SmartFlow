@@ -1,8 +1,10 @@
 // Visual editor for a site plan: pages, sections, items, form fields and buttons with their actions.
 import { useState } from 'react';
+import type { ReactNode } from 'react';
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ChevronDown, ChevronRight, Plus, Trash2 } from 'lucide-react';
 import type { BtnAction, FieldType, Section, SectionType, SiteButton, SitePage, SitePlan, SiteStyle } from '../../engine/site/model';
-import { ACCENTS, SECTION_INFO, newButton, newSection, sid } from '../../engine/site/model';
+import { ACCENTS, SECTION_INFO, newButton, sid } from '../../engine/site/model';
+import { addSection, deletePage } from '../../engine/site/graph';
 import { ctxFor, defaultSections } from '../../engine/site/suggest';
 import { Button, Input, Select, Textarea, Toggle } from '../ui';
 import { cx } from '../../lib/utils';
@@ -31,38 +33,40 @@ function blankAction(type: BtnAction['type'], pages: SitePage[]): BtnAction {
 
 const label = 'text-[11px] font-semibold uppercase tracking-wide text-neutral-500';
 
+/** One button: its label, what it does, and the details for that action. */
+export function ButtonEditor({ button: b, pages, onChange, onDelete }: { button: SiteButton; pages: SitePage[]; onChange: (patch: Partial<SiteButton>) => void; onDelete: () => void }) {
+  const a = b.action;
+  return (
+    <div className="grid grid-cols-1 gap-1.5 rounded-lg border border-neutral-200 p-2 dark:border-neutral-800 sm:grid-cols-[1fr_1fr_auto]">
+      <Input aria-label="Button label" value={b.label} onChange={(e) => onChange({ label: e.target.value })} placeholder="Label" />
+      <Select aria-label="What the button does" value={a.type} onChange={(e) => onChange({ action: blankAction(e.target.value as BtnAction['type'], pages) })}>
+        {ACTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+      </Select>
+      <div className="flex gap-1">
+        <Select aria-label="Style" value={b.variant} onChange={(e) => onChange({ variant: e.target.value as SiteButton['variant'] })} className="w-auto">
+          <option value="primary">Filled</option><option value="secondary">Outline</option>
+        </Select>
+        <Button size="sm" variant="ghost" icon={<Trash2 className="h-4 w-4" />} onClick={onDelete} aria-label={`Delete button ${b.label}`} />
+      </div>
+      {a.type === 'page' && (
+        <Select aria-label="Page to open" className="sm:col-span-3" value={a.pageId} onChange={(e) => onChange({ action: { type: 'page', pageId: e.target.value } })}>
+          {pages.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+        </Select>
+      )}
+      {a.type === 'url' && <Input aria-label="Link" className="sm:col-span-3" value={a.url} onChange={(e) => onChange({ action: { type: 'url', url: e.target.value } })} placeholder="https://…" />}
+      {a.type === 'email' && <Input aria-label="Email address" type="email" className="sm:col-span-3" value={a.to} onChange={(e) => onChange({ action: { type: 'email', to: e.target.value } })} placeholder="you@example.com" />}
+      {a.type === 'phone' && <Input aria-label="Phone number" type="tel" className="sm:col-span-3" value={a.number} onChange={(e) => onChange({ action: { type: 'phone', number: e.target.value } })} placeholder="+91 …" />}
+      {a.type === 'message' && <Input aria-label="Message" className="sm:col-span-3" value={a.text} onChange={(e) => onChange({ action: { type: 'message', text: e.target.value } })} placeholder="Message to show" />}
+    </div>
+  );
+}
+
 function ButtonsEditor({ buttons, pages, onChange }: { buttons: SiteButton[]; pages: SitePage[]; onChange: (b: SiteButton[]) => void }) {
-  const set = (i: number, patch: Partial<SiteButton>) => onChange(buttons.map((b, j) => (j === i ? { ...b, ...patch } : b)));
   return (
     <div className="space-y-2">
       <p className={label}>Buttons</p>
       {buttons.length === 0 && <p className="text-[12px] text-neutral-500">No buttons.</p>}
-      {buttons.map((b, i) => {
-        const a = b.action;
-        return (
-          <div key={b.id} className="grid grid-cols-1 gap-1.5 rounded-lg border border-neutral-200 p-2 dark:border-neutral-800 sm:grid-cols-[1fr_1fr_auto]">
-            <Input aria-label="Button label" value={b.label} onChange={(e) => set(i, { label: e.target.value })} placeholder="Label" />
-            <Select aria-label="What the button does" value={a.type} onChange={(e) => set(i, { action: blankAction(e.target.value as BtnAction['type'], pages) })}>
-              {ACTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-            </Select>
-            <div className="flex gap-1">
-              <Select aria-label="Style" value={b.variant} onChange={(e) => set(i, { variant: e.target.value as SiteButton['variant'] })} className="w-auto">
-                <option value="primary">Filled</option><option value="secondary">Outline</option>
-              </Select>
-              <Button size="sm" variant="ghost" icon={<Trash2 className="h-4 w-4" />} onClick={() => onChange(buttons.filter((_, j) => j !== i))} aria-label={`Delete button ${b.label}`} />
-            </div>
-            {a.type === 'page' && (
-              <Select aria-label="Page to open" className="sm:col-span-3" value={a.pageId} onChange={(e) => set(i, { action: { type: 'page', pageId: e.target.value } })}>
-                {pages.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-              </Select>
-            )}
-            {a.type === 'url' && <Input aria-label="Link" className="sm:col-span-3" value={a.url} onChange={(e) => set(i, { action: { type: 'url', url: e.target.value } })} placeholder="https://…" />}
-            {a.type === 'email' && <Input aria-label="Email address" type="email" className="sm:col-span-3" value={a.to} onChange={(e) => set(i, { action: { type: 'email', to: e.target.value } })} placeholder="you@example.com" />}
-            {a.type === 'phone' && <Input aria-label="Phone number" type="tel" className="sm:col-span-3" value={a.number} onChange={(e) => set(i, { action: { type: 'phone', number: e.target.value } })} placeholder="+91 …" />}
-            {a.type === 'message' && <Input aria-label="Message" className="sm:col-span-3" value={a.text} onChange={(e) => set(i, { action: { type: 'message', text: e.target.value } })} placeholder="Message to show" />}
-          </div>
-        );
-      })}
+      {buttons.map((b, i) => <ButtonEditor key={b.id} button={b} pages={pages} onChange={(patch) => onChange(buttons.map((x, j) => (j === i ? { ...x, ...patch } : x)))} onDelete={() => onChange(buttons.filter((_, j) => j !== i))} />)}
       {buttons.length < 8 && <Button size="sm" variant="ghost" icon={<Plus className="h-4 w-4" />} onClick={() => onChange([...buttons, newButton('New button', blankAction(pages.length > 1 ? 'page' : 'message', pages), buttons.length ? 'secondary' : 'primary')])}>Add button</Button>}
     </div>
   );
@@ -151,15 +155,57 @@ export function StyleEditor({ plan, onChange }: { plan: SitePlan; onChange: (p: 
   );
 }
 
-export function SiteEditor({ plan, onChange, pageIdx, setPageIdx, idea }: { plan: SitePlan; onChange: (p: SitePlan) => void; pageIdx: number; setPageIdx: (i: number) => void; idea: string }) {
-  const [open, setOpen] = useState<string | null>(plan.pages[pageIdx]?.sections[0]?.id ?? null);
+/** Editor for one page: name, sections (with their items, fields and buttons) and adding sections. */
+export function PageEditor({ plan, page, onChange, actions }: { plan: SitePlan; page: SitePage; onChange: (p: SitePlan) => void; actions?: ReactNode }) {
+  const [open, setOpen] = useState<string | null>(page.sections[0]?.id ?? null);
   const [addType, setAddType] = useState<SectionType>('text');
+  const setPage = (p: SitePage) => onChange({ ...plan, pages: plan.pages.map((x) => (x.id === p.id ? p : x)) });
+  const setSection = (id: string, patch: Partial<Section>) => setPage({ ...page, sections: page.sections.map((s) => (s.id === id ? { ...s, ...patch } : s)) });
+  return (
+    <div className="rounded-xl border border-neutral-200 p-3 dark:border-neutral-800">
+      <div className="flex flex-wrap items-center gap-1.5">
+        <Input aria-label="Page name" value={page.name} onChange={(e) => setPage({ ...page, name: e.target.value.slice(0, 40) })} className="min-w-0 flex-1 font-semibold" />
+        {actions}
+      </div>
+      <div className="mt-3 space-y-2">
+        {page.sections.length === 0 && <p className="text-sm text-neutral-500">This page is empty. Add a section below.</p>}
+        {page.sections.map((s, i) => (
+          <div key={s.id} className="rounded-lg border border-neutral-200 dark:border-neutral-800">
+            <div className="flex items-center gap-1 px-2 py-1.5">
+              <button type="button" className="flex min-w-0 flex-1 items-center gap-1.5 text-left text-sm" onClick={() => setOpen(open === s.id ? null : s.id)} aria-expanded={open === s.id}>
+                {open === s.id ? <ChevronDown className="h-4 w-4 shrink-0" /> : <ChevronRight className="h-4 w-4 shrink-0" />}
+                <span className="font-semibold">{SECTION_INFO[s.type].title}</span>
+                <span className="truncate text-neutral-500">{s.heading}</span>
+              </button>
+              <Button size="sm" variant="ghost" icon={<ArrowUp className="h-4 w-4" />} aria-label="Move section up" disabled={i === 0} onClick={() => setPage({ ...page, sections: move(page.sections, i, -1) })} />
+              <Button size="sm" variant="ghost" icon={<ArrowDown className="h-4 w-4" />} aria-label="Move section down" disabled={i === page.sections.length - 1} onClick={() => setPage({ ...page, sections: move(page.sections, i, 1) })} />
+              <Button size="sm" variant="ghost" icon={<Trash2 className="h-4 w-4" />} aria-label="Delete section" onClick={() => setPage({ ...page, sections: page.sections.filter((x) => x.id !== s.id) })} />
+            </div>
+            {open === s.id && <div className="anim-fade-in border-t border-neutral-200 p-3 dark:border-neutral-800"><SectionBody s={s} pages={plan.pages} onChange={(patch) => setSection(s.id, patch)} /></div>}
+          </div>
+        ))}
+      </div>
+      <div className="mt-3 flex flex-wrap items-center gap-1.5">
+        <Select aria-label="Section type" value={addType} onChange={(e) => setAddType(e.target.value as SectionType)} className="w-auto min-w-0 max-w-full">
+          {(Object.keys(SECTION_INFO) as SectionType[]).map((t) => <option key={t} value={t}>{SECTION_INFO[t].title} — {SECTION_INFO[t].hint}</option>)}
+        </Select>
+        <Button size="sm" icon={<Plus className="h-4 w-4" />} onClick={() => {
+          const next = addSection(plan, page.id, addType);
+          const added = next.pages.find((p) => p.id === page.id)!.sections.find((x) => !page.sections.some((y) => y.id === x.id));
+          onChange(next);
+          if (added) setOpen(added.id);
+        }}>Add section</Button>
+      </div>
+    </div>
+  );
+}
+
+const move = <T,>(arr: T[], i: number, d: number) => { const a = [...arr]; const j = i + d; if (j < 0 || j >= a.length) return a; [a[i], a[j]] = [a[j], a[i]]; return a; };
+
+export function SiteEditor({ plan, onChange, pageIdx, setPageIdx, idea }: { plan: SitePlan; onChange: (p: SitePlan) => void; pageIdx: number; setPageIdx: (i: number) => void; idea: string }) {
   const [newPage, setNewPage] = useState('');
   const page = plan.pages[Math.min(pageIdx, plan.pages.length - 1)];
   const setPages = (pages: SitePage[]) => onChange({ ...plan, pages });
-  const setPage = (p: SitePage) => setPages(plan.pages.map((x) => (x.id === p.id ? p : x)));
-  const setSection = (id: string, patch: Partial<Section>) => setPage({ ...page, sections: page.sections.map((s) => (s.id === id ? { ...s, ...patch } : s)) });
-  const move = <T,>(arr: T[], i: number, d: number) => { const a = [...arr]; const j = i + d; if (j < 0 || j >= a.length) return a; [a[i], a[j]] = [a[j], a[i]]; return a; };
 
   const addPage = () => {
     const name = newPage.trim().slice(0, 40);
@@ -169,10 +215,9 @@ export function SiteEditor({ plan, onChange, pageIdx, setPageIdx, idea }: { plan
     setPageIdx(plan.pages.length);
     setNewPage('');
   };
-  const deletePage = () => {
-    if (plan.pages.length <= 1 || !confirm(`Delete the “${page.name}” page? Buttons that open it will scroll to the top instead.`)) return;
-    const pages = plan.pages.filter((p) => p.id !== page.id).map((p) => ({ ...p, sections: p.sections.map((s) => ({ ...s, buttons: s.buttons.map((b) => (b.action.type === 'page' && b.action.pageId === page.id ? { ...b, action: { type: 'top' } as BtnAction } : b)) })) }));
-    setPages(pages);
+  const removePage = () => {
+    if (plan.pages.length <= 1 || !confirm(`Delete the “${page.name}” page? Buttons that open it are removed too.`)) return;
+    onChange(deletePage(plan, page.id));
     setPageIdx(Math.max(0, pageIdx - 1));
   };
 
@@ -183,7 +228,7 @@ export function SiteEditor({ plan, onChange, pageIdx, setPageIdx, idea }: { plan
         <p className={label}>Pages</p>
         <div className="mt-1 flex flex-wrap gap-1.5" role="tablist" aria-label="Pages">
           {plan.pages.map((p, i) => (
-            <button key={p.id} role="tab" aria-selected={p.id === page.id} type="button" onClick={() => { setPageIdx(i); setOpen(p.sections[0]?.id ?? null); }} className={cx('rounded-full border px-3 py-1 text-[13px] font-medium', p.id === page.id ? 'border-accent-600 bg-accent-600 text-on-accent' : 'border-neutral-300 dark:border-neutral-700')}>
+            <button key={p.id} role="tab" aria-selected={p.id === page.id} type="button" onClick={() => setPageIdx(i)} className={cx('rounded-full border px-3 py-1 text-[13px] font-medium transition-colors', p.id === page.id ? 'border-accent-600 bg-accent-600 text-on-accent' : 'border-neutral-300 hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-800')}>
               {p.name}
             </button>
           ))}
@@ -193,62 +238,11 @@ export function SiteEditor({ plan, onChange, pageIdx, setPageIdx, idea }: { plan
           <Button type="submit" size="sm" icon={<Plus className="h-4 w-4" />} disabled={!newPage.trim() || plan.pages.length >= 20}>Add page</Button>
         </form>
       </div>
-
-      <div className="rounded-xl border border-neutral-200 p-3 dark:border-neutral-800">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <Input aria-label="Page name" value={page.name} onChange={(e) => setPage({ ...page, name: e.target.value.slice(0, 40) })} className="min-w-0 flex-1 font-semibold" />
-          <Button size="sm" variant="ghost" icon={<ArrowLeft className="h-4 w-4" />} aria-label="Move page left" disabled={pageIdx === 0} onClick={() => { setPages(move(plan.pages, pageIdx, -1)); setPageIdx(pageIdx - 1); }} />
-          <Button size="sm" variant="ghost" icon={<ArrowRight className="h-4 w-4" />} aria-label="Move page right" disabled={pageIdx >= plan.pages.length - 1} onClick={() => { setPages(move(plan.pages, pageIdx, 1)); setPageIdx(pageIdx + 1); }} />
-          <Button size="sm" variant="ghost" icon={<Trash2 className="h-4 w-4" />} aria-label="Delete page" disabled={plan.pages.length <= 1} onClick={deletePage} />
-        </div>
-        <div className="mt-3 space-y-2">
-          {page.sections.length === 0 && <p className="text-sm text-neutral-500">This page is empty. Add a section below.</p>}
-          {page.sections.map((s, i) => (
-            <div key={s.id} className="rounded-lg border border-neutral-200 dark:border-neutral-800">
-              <div className="flex items-center gap-1 px-2 py-1.5">
-                <button type="button" className="flex min-w-0 flex-1 items-center gap-1.5 text-left text-sm" onClick={() => setOpen(open === s.id ? null : s.id)} aria-expanded={open === s.id}>
-                  {open === s.id ? <ChevronDown className="h-4 w-4 shrink-0" /> : <ChevronRight className="h-4 w-4 shrink-0" />}
-                  <span className="font-semibold">{SECTION_INFO[s.type].title}</span>
-                  <span className="truncate text-neutral-500">{s.heading}</span>
-                </button>
-                <Button size="sm" variant="ghost" icon={<ArrowUp className="h-4 w-4" />} aria-label="Move section up" disabled={i === 0} onClick={() => setPage({ ...page, sections: move(page.sections, i, -1) })} />
-                <Button size="sm" variant="ghost" icon={<ArrowDown className="h-4 w-4" />} aria-label="Move section down" disabled={i === page.sections.length - 1} onClick={() => setPage({ ...page, sections: move(page.sections, i, 1) })} />
-                <Button size="sm" variant="ghost" icon={<Trash2 className="h-4 w-4" />} aria-label="Delete section" onClick={() => setPage({ ...page, sections: page.sections.filter((x) => x.id !== s.id) })} />
-              </div>
-              {open === s.id && <div className="border-t border-neutral-200 p-3 dark:border-neutral-800"><SectionBody s={s} pages={plan.pages} onChange={(patch) => setSection(s.id, patch)} /></div>}
-            </div>
-          ))}
-        </div>
-        <div className="mt-3 flex flex-wrap items-center gap-1.5">
-          <Select aria-label="Section type" value={addType} onChange={(e) => setAddType(e.target.value as SectionType)} className="w-auto">
-            {(Object.keys(SECTION_INFO) as SectionType[]).map((t) => <option key={t} value={t}>{SECTION_INFO[t].title} — {SECTION_INFO[t].hint}</option>)}
-          </Select>
-          <Button size="sm" icon={<Plus className="h-4 w-4" />} onClick={() => {
-            const ctx = ctxFor(idea, plan.name);
-            const made = addType === 'list' || addType === 'form' || addType === 'buttons' ? null : defaultSections(page.name, ctx).find((x) => x.type === addType);
-            const s = made ?? (addType === 'list'
-              ? newSection('list', { heading: page.name, itemName: 'Item', fields: [{ label: 'Name', type: 'text', required: true }, { label: 'Details', type: 'textarea', required: false }] })
-              : addType === 'form'
-                ? newSection('form', { heading: 'Send us a message', fields: [{ label: 'Name', type: 'text', required: true }, { label: 'Email', type: 'email', required: true }, { label: 'Message', type: 'textarea', required: true }], submitLabel: 'Send', successMessage: 'Thank you! Your message has been saved.' })
-                : addType === 'buttons' ? newSection('buttons', { buttons: [newButton('Button', { type: 'top' })] }) : templateFor(addType, page.name));
-            setPage({ ...page, sections: [...page.sections, s] });
-            setOpen(s.id);
-          }}>Add section</Button>
-        </div>
-      </div>
+      <PageEditor key={page.id} plan={plan} page={page} onChange={onChange} actions={<>
+        <Button size="sm" variant="ghost" icon={<ArrowLeft className="h-4 w-4" />} aria-label="Move page left" disabled={pageIdx === 0} onClick={() => { setPages(move(plan.pages, pageIdx, -1)); setPageIdx(pageIdx - 1); }} />
+        <Button size="sm" variant="ghost" icon={<ArrowRight className="h-4 w-4" />} aria-label="Move page right" disabled={pageIdx >= plan.pages.length - 1} onClick={() => { setPages(move(plan.pages, pageIdx, 1)); setPageIdx(pageIdx + 1); }} />
+        <Button size="sm" variant="ghost" icon={<Trash2 className="h-4 w-4" />} aria-label="Delete page" disabled={plan.pages.length <= 1} onClick={removePage} />
+      </>} />
     </div>
   );
-}
-
-function templateFor(type: SectionType, pageName: string): Section {
-  switch (type) {
-    case 'hero': return newSection('hero', { heading: pageName, text: 'A short sentence about this page.' });
-    case 'cards': return newSection('cards', { heading: 'Highlights', items: [{ title: 'First', text: 'Describe it.', extra: '' }, { title: 'Second', text: 'Describe it.', extra: '' }, { title: 'Third', text: 'Describe it.', extra: '' }] });
-    case 'gallery': return newSection('gallery', { heading: 'Gallery', items: [1, 2, 3, 4].map((i) => ({ title: `Photo ${i}`, text: '', extra: '' })) });
-    case 'faq': return newSection('faq', { heading: 'Questions', items: [{ title: 'A common question?', text: 'The answer.', extra: '' }] });
-    case 'pricing': return newSection('pricing', { heading: 'Pricing', items: [{ title: 'Basic', text: 'Feature one\nFeature two', extra: '₹499' }, { title: 'Pro', text: 'Everything in Basic\nMore', extra: '₹999' }] });
-    case 'stats': return newSection('stats', { items: [{ title: '100+', text: 'Customers', extra: '' }, { title: '5', text: 'Years', extra: '' }] });
-    case 'contact': return newSection('contact', { heading: 'Contact details', items: [{ title: 'Email', text: 'hello@example.com', extra: '' }, { title: 'Phone', text: '+91 90000 00000', extra: '' }] });
-    default: return newSection('text', { heading: pageName, text: 'Write something here.' });
-  }
 }

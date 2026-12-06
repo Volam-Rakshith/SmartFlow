@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Bot, ChevronDown, ChevronUp, History, Info, LayoutTemplate, MessageSquarePlus, Pencil, Send, Square, Trash2, User, Workflow } from 'lucide-react';
+import { ArrowRight, Bot, ChevronDown, ChevronUp, Compass, History, Info, LayoutTemplate, MessageSquarePlus, Pencil, Send, Square, Trash2, User, Workflow } from 'lucide-react';
 import { useAi, chatComplete, isModelReady } from '../ai/engine';
-import { rulesReply, stripCode, toModelMessages, userText, cardFromAnalysis } from '../ai/assistant';
+import { helpForLast, rulesReply, stripCode, toModelMessages, userText, cardFromAnalysis } from '../ai/assistant';
+import type { GuideContext } from '../ai/assistant';
+import { HELP_PROMPTS, HELP_TOPICS } from '../ai/guide';
+import { BRAND } from '../config/branding';
 import { analyse } from '../engine/requirements';
 import { wantsSiteOrApp } from '../engine/site/suggest';
 import { AiModelPanel } from '../components/AiModelPanel';
@@ -28,6 +31,8 @@ const EXAMPLES = [
 export default function Assistant() {
   const ai = useAi();
   const toast = useApp((s) => s.toast);
+  const current = useApp((s) => s.current);
+  const guideCtx = (): GuideContext => (current ? { workflow: current.workflow, projectName: current.name } : {});
   const [chatId, setChatId] = useState(sessionChatId);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
@@ -55,6 +60,14 @@ export default function Assistant() {
   }, [messages, chatId]);
   useEffect(() => { listRef.current?.scrollTo({ top: listRef.current.scrollHeight }); }, [messages]);
   useEffect(() => { if (ai.status === 'ready') setShowModel(false); }, [ai.status]);
+  // First time a model finishes loading on this device: show newcomers around.
+  useEffect(() => {
+    if (ai.status !== 'ready') return;
+    const key = `${BRAND.storageKey}:toured`;
+    try { if (localStorage.getItem(key)) return; localStorage.setItem(key, '1'); } catch { return; }
+    const tour = HELP_TOPICS[0];
+    setMessages((m) => [...m, { id: uid('m'), role: 'assistant', content: `Your AI model is ready. ${tour.answer}`, at: Date.now(), source: 'rules', links: tour.links }]);
+  }, [ai.status]);
 
   const refreshChats = useCallback(() => { void listChats().then(setChats).catch(() => setChats([])); }, []);
   useEffect(() => { if (historyOpen) refreshChats(); }, [historyOpen, refreshChats]);
@@ -71,15 +84,17 @@ export default function Assistant() {
       if (isModelReady()) {
         track('feature', 'assistant.ai');
         const analysis = analyse(userText(history));
+        const help = helpForLast(history, guideCtx());
         const id = uid('m');
         const model = modelById(ai.modelId ?? '')?.name ?? ai.modelId ?? 'local model';
         setMessages((m) => [...m, { id, role: 'assistant', content: '', at: Date.now(), source: 'ai', model }]);
         const ctrl = new AbortController();
         abortRef.current = ctrl;
         try {
-          const full = await chatComplete(toModelMessages(history, analysis), { signal: ctrl.signal, onToken: (t) => setMessages((m) => m.map((x) => (x.id === id ? { ...x, content: stripCode(t) } : x))) });
-          const card = analysis.enoughInfo && !wantsSiteOrApp(analysis.text, analysis) ? cardFromAnalysis(analysis) : undefined;
-          setMessages((m) => m.map((x) => (x.id === id ? { ...x, content: stripCode(full) || '(The model returned an empty response.)', card } : x)));
+          const full = await chatComplete(toModelMessages(history, analysis, undefined, guideCtx()), { signal: ctrl.signal, onToken: (t) => setMessages((m) => m.map((x) => (x.id === id ? { ...x, content: stripCode(t) } : x))) });
+          const card = !help && analysis.enoughInfo && !wantsSiteOrApp(analysis.text, analysis) ? cardFromAnalysis(analysis) : undefined;
+          // Help questions fall back to the built-in answer if the model returns nothing.
+          setMessages((m) => m.map((x) => (x.id === id ? { ...x, content: stripCode(full) || help?.content || '(The model returned an empty response.)', card, links: help?.links } : x)));
         } catch (e) {
           setMessages((m) => m.map((x) => (x.id === id ? { ...x, content: `The AI model failed: ${errorMessage(e)}`, error: true } : x)));
         } finally {
@@ -87,9 +102,9 @@ export default function Assistant() {
         }
       } else {
         track('feature', 'assistant.rules');
-        const r = rulesReply(history);
+        const r = rulesReply(history, guideCtx());
         const card = r.card && !wantsSiteOrApp(r.analysis.text, r.analysis) ? r.card : undefined;
-        setMessages((m) => [...m, { id: uid('m'), role: 'assistant', content: r.content, at: Date.now(), source: 'rules', card }]);
+        setMessages((m) => [...m, { id: uid('m'), role: 'assistant', content: r.content, at: Date.now(), source: 'rules', card, links: r.links }]);
       }
     } finally {
       setBusy(false);
@@ -145,9 +160,13 @@ export default function Assistant() {
           {messages.length === 0 && (
             <div className="mx-auto max-w-xl py-6 text-center">
               <h1 className="text-lg font-semibold">What would you like to build?</h1>
-              <p className="mt-1 text-[13px] text-neutral-500">I’m your planning guide: I help you think it through, turn it into a flowchart, and plan websites page by page. I don’t write code — the code is generated from your flowchart or site plan.</p>
+              <p className="mt-1 text-[13px] text-neutral-500">I’m your planning guide and app tutor: I help you think it through, turn it into a flowchart, plan websites page by page, and show you how every part of the app works. I don’t write code — the code is generated from your flowchart or site plan.</p>
               <div className="mt-4 grid gap-2 text-left sm:grid-cols-2">
                 {EXAMPLES.map((e) => <button key={e} onClick={() => void send(e)} className="rounded-lg border border-neutral-200 px-3 py-2 text-[13px] text-neutral-700 hover:bg-neutral-50 dark:border-neutral-800 dark:text-neutral-300 dark:hover:bg-neutral-800">{e}</button>)}
+              </div>
+              <div className="mt-5 flex items-center justify-center gap-1.5 text-[12px] font-medium text-neutral-500"><Compass className="h-3.5 w-3.5" /> New here? Ask me how the app works</div>
+              <div className="mt-2 flex flex-wrap justify-center gap-1.5">
+                {HELP_PROMPTS.map((h) => <button key={h.id} onClick={() => void send(h.prompt)} className="rounded-full border border-neutral-200 px-3 py-1.5 text-[12px] text-neutral-700 hover:bg-neutral-50 dark:border-neutral-800 dark:text-neutral-300 dark:hover:bg-neutral-800">{h.title}</button>)}
               </div>
             </div>
           )}
@@ -165,9 +184,14 @@ export default function Assistant() {
                     {m.source === 'ai' ? <>AI · {m.model} (local)</> : <><Info className="h-3 w-3" /> Built-in guide (rule-based, no AI model)</>}
                   </div>
                 )}
-                {m.role === 'assistant' && m.id === lastAssistantId && !busy && m.content && (
+                {m.role === 'assistant' && m.links && m.links.length > 0 && (
                   <div className="flex flex-wrap gap-1.5">
-                    {isSite && <Button size="sm" variant="primary" icon={<LayoutTemplate className="h-4 w-4" />} onClick={() => navigate(`/site?new=1&idea=${encodeURIComponent(ideaText.slice(0, 600))}`)}>Plan pages</Button>}
+                    {m.links.map((l) => <Button key={l.path} size="sm" icon={<ArrowRight className="h-4 w-4" />} onClick={() => navigate(l.path)}>{l.label}</Button>)}
+                  </div>
+                )}
+                {m.role === 'assistant' && m.id === lastAssistantId && !busy && m.content && !m.links && ideaText.trim() && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {isSite && <Button size="sm" variant="primary" icon={<LayoutTemplate className="h-4 w-4" />} onClick={() => navigate(`/site?new=1&idea=${encodeURIComponent(ideaText.slice(0, 600))}`)}>Build it as a flowchart</Button>}
                     <Button size="sm" variant={isSite ? 'secondary' : 'primary'} icon={<Workflow className="h-4 w-4" />} loading={!!flowBusy} onClick={() => void makeFlow()}>{flowBusy ?? 'Make a flowchart'}</Button>
                   </div>
                 )}
@@ -187,7 +211,7 @@ export default function Assistant() {
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void send(); } }}
-              placeholder="Describe your idea… (Enter to send, Shift+Enter for a new line)"
+              placeholder="Describe your idea or ask how to do something… (Enter to send)"
               className="max-h-40 min-h-[44px]"
               rows={1}
               maxLength={4000}

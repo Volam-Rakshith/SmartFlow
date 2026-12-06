@@ -9,7 +9,8 @@ import { analyse } from '../../engine/requirements';
 import {
   attachButtons, buttonExamples, ctxFor, defaultSections, detectKind, parseButtons, parsePageNames, parseSections, parseStyle, planFromIdea, suggestButtons, suggestPages,
 } from '../../engine/site/suggest';
-import { Button, Textarea } from '../ui';
+import { Button, Card, Textarea } from '../ui';
+import { SiteFlowView } from './SiteFlowView';
 import { cx } from '../../lib/utils';
 
 type Step = { kind: 'idea' } | { kind: 'pages' } | { kind: 'content'; page: number } | { kind: 'buttons'; page: number } | { kind: 'style' } | { kind: 'done' };
@@ -98,7 +99,7 @@ export function SiteInterview({ initialIdea, onFinish }: { initialIdea?: string;
     } else if (step.kind === 'style' && s.plan) {
       const style = useSuggestion || !text ? defaultStyle(s.plan.kind) : parseStyle(text, s.plan.style);
       next = { ...next, plan: { ...s.plan, style }, step: { kind: 'done' } };
-      next.msgs.push({ role: 'bot', text: `Style: ${style.theme}, accent ${style.accent}, ${style.font === 'sans' ? 'modern' : style.font === 'serif' ? 'classic' : 'mono'} font, ${style.nav} menu, ${style.corners} corners. Your plan is ready — open it in the builder to see it live, fine-tune any page, and generate the code.` });
+      next.msgs.push({ role: 'bot', text: `Style: ${style.theme}, accent ${style.accent}, ${style.font === 'sans' ? 'modern' : style.font === 'serif' ? 'classic' : 'mono'} font, ${style.nav} menu, ${style.corners} corners. Your plan is ready. Check the flowchart below, then open it in the builder to try it live, fine-tune any page and generate the code.` });
     }
     setHistory((h) => [...h, s]);
     setS(next);
@@ -180,10 +181,14 @@ export function SiteInterview({ initialIdea, onFinish }: { initialIdea?: string;
           </div>
         </div>
       ) : s.plan ? (
+        <>
+        <p className="text-sm font-semibold">Here is your {s.plan.kind} as a flowchart — every page, every button and where it leads:</p>
+        <Card className="flex h-[55vh] overflow-hidden"><SiteFlowView plan={s.plan} className="h-full w-full" /></Card>
         <div className="flex flex-wrap gap-2">
           <Button variant="primary" icon={<Check className="h-4 w-4" />} onClick={() => onFinish(s.plan!, s.idea)}>Open in the builder</Button>
           {history.length > 0 && <Button variant="ghost" icon={<Undo2 className="h-4 w-4" />} onClick={undo}>Back</Button>}
         </div>
+        </>
       ) : null}
     </div>
   );

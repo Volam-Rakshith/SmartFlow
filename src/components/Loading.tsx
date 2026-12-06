@@ -1,7 +1,7 @@
 // Loading feedback: a typing ticker with tool-related words, a branded loading screen, and an
-// optional mini-game ("Bug Squash") for long waits such as AI model downloads or Python start-up.
+// optional, relaxing mini-game ("Calm Bubbles") for long waits such as AI model downloads or Python start-up.
 import { useEffect, useRef, useState } from 'react';
-import { Bug, Gamepad2, X } from 'lucide-react';
+import { Sparkles, X } from 'lucide-react';
 import { BRAND } from '../config/branding';
 import { cx } from '../lib/utils';
 
@@ -42,77 +42,105 @@ export function TypingTicker({ words = LOADING_WORDS, className }: { words?: str
   );
 }
 
+/** The loading animation: the user's video when public/brand/loading.mp4 exists (muted, looped,
+ *  centred on the subject via loading-video.json), otherwise the breathing logo. */
+export function LoadingMark({ size = 120, className }: { size?: number; className?: string }) {
+  const v = BRAND.loadingVideo;
+  const [failed, setFailed] = useState(false);
+  if (!v.available || failed) return <img src={BRAND.logoLarge} alt="" width={size / 2} height={size / 2} className={cx('animate-pulse rounded-xl', className)} />;
+  return (
+    <div className={cx('relative overflow-hidden rounded-[22%] bg-black', className)} style={{ width: size, height: size }} aria-hidden>
+      <video
+        src={v.src}
+        autoPlay
+        muted
+        loop
+        playsInline
+        preload="auto"
+        onError={() => setFailed(true)}
+        className="pointer-events-none absolute left-1/2 top-1/2 max-w-none"
+        style={{ height: `${100 * v.zoom}%`, width: 'auto', transform: `translate(-${v.focusX}%, -${v.focusY}%)` }}
+      />
+    </div>
+  );
+}
+
 /** Full-area loading state used while a page's code downloads. */
 export function LoadingScreen({ label = 'Loading' }: { label?: string }) {
   return (
-    <div role="status" aria-label={label} className="flex h-full min-h-[240px] flex-col items-center justify-center gap-3 text-neutral-500">
-      <img src={BRAND.logoLarge} alt="" className="h-14 w-14 animate-pulse rounded-xl" />
+    <div role="status" aria-label={label} className="anim-fade-in flex h-full min-h-[240px] flex-col items-center justify-center gap-3 text-neutral-500">
+      <LoadingMark size={BRAND.loadingVideo.available ? 140 : 112} />
       <TypingTicker />
     </div>
   );
 }
 
-/** Optional mini-game: squash the bugs before they escape. Purely local; best score kept in localStorage. */
-export function BugSquash({ onClose }: { onClose?: () => void }) {
-  const CELLS = 9;
-  const ROUND = 30;
-  const [bug, setBug] = useState<number | null>(null);
-  const [score, setScore] = useState(0);
-  const [missed, setMissed] = useState(0);
-  const [left, setLeft] = useState(ROUND);
-  const [running, setRunning] = useState(false);
-  const [best, setBest] = useState(() => { try { return Number(localStorage.getItem('sf-bugsquash-best') || 0); } catch { return 0; } });
-  const speed = Math.max(450, 900 - score * 15);
+const CALM_KEY = 'sf-calm-popped';
+const CALM_LINES = ['Nice and easy.', 'No rush at all.', 'Breathe in… and out.', 'Lovely.', 'Take your time.', 'Almost there — enjoy the calm.'];
+const HUES = ['#8ecbff', '#93dfb3', '#ffadc4', '#ffd27a', '#bba6ff', '#86dde8'];
+type Bubble = { id: number; x: number; size: number; dur: number; hue: string; popped?: boolean };
+
+/** Calm Bubbles: soft bubbles drift up slowly — tap them if you like. No timer, no score to beat,
+ *  nothing to lose; bubbles that float away simply drift off. Total pops are kept on this device. */
+export function CalmBubbles({ onClose }: { onClose?: () => void }) {
+  const [bubbles, setBubbles] = useState<Bubble[]>([]);
+  const [total, setTotal] = useState(() => { try { return Number(localStorage.getItem(CALM_KEY) || 0); } catch { return 0; } });
+  const [line, setLine] = useState('Tap a bubble whenever you like.');
+  const seq = useRef(0);
+  const timers = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
+  const [still] = useState(reduceMotion);
 
   useEffect(() => {
-    if (!running) return;
-    const t = setInterval(() => setLeft((l) => l - 1), 1000);
-    return () => clearInterval(t);
-  }, [running]);
-  useEffect(() => {
-    if (running && left <= 0) {
-      setRunning(false); setBug(null);
-      if (score > best) { setBest(score); try { localStorage.setItem('sf-bugsquash-best', String(score)); } catch { /* storage unavailable */ } }
-    }
-  }, [left, running, score, best]);
-  useEffect(() => {
-    if (!running) return;
-    const t = setTimeout(() => {
-      if (bug !== null) setMissed((m) => m + 1);
-      let next = Math.floor(Math.random() * CELLS);
-      if (next === bug) next = (next + 1) % CELLS;
-      setBug(next);
-    }, speed);
-    return () => clearTimeout(t);
-  }, [bug, running, speed]);
+    const all = timers.current;
+    const later = (fn: () => void, ms: number) => { const t = setTimeout(() => { all.delete(t); fn(); }, ms); all.add(t); };
+    const spawn = () => {
+      const id = ++seq.current;
+      const b: Bubble = { id, x: 8 + Math.random() * 84, size: 34 + Math.round(Math.random() * 26), dur: 7 + Math.random() * 5, hue: HUES[id % HUES.length] };
+      setBubbles((bs) => (bs.length >= 7 ? bs : [...bs, b]));
+      later(() => setBubbles((cur) => cur.filter((c) => c.id !== id)), (still ? 9 : b.dur) * 1000);
+    };
+    spawn();
+    const t = setInterval(spawn, 1300);
+    return () => { clearInterval(t); all.forEach(clearTimeout); all.clear(); };
+  }, [still]);
 
-  const start = () => { setScore(0); setMissed(0); setLeft(ROUND); setBug(Math.floor(Math.random() * CELLS)); setRunning(true); };
-  const hit = (i: number) => { if (!running || i !== bug) return; setScore((s) => s + 1); setBug(null); };
+  const pop = (id: number) => {
+    setBubbles((bs) => bs.map((b) => (b.id === id ? { ...b, popped: true } : b)));
+    const t = setTimeout(() => { timers.current.delete(t); setBubbles((bs) => bs.filter((b) => b.id !== id)); }, 320);
+    timers.current.add(t);
+    const next = total + 1;
+    setTotal(next);
+    try { localStorage.setItem(CALM_KEY, String(next)); } catch { /* storage unavailable */ }
+    if (next % 10 === 0) setLine(CALM_LINES[(next / 10) % CALM_LINES.length]);
+    try { navigator.vibrate?.(8); } catch { /* not supported */ }
+  };
 
   return (
-    <div className="rounded-lg border border-neutral-200 p-3 dark:border-neutral-800">
+    <div className="anim-fade-up rounded-xl border border-neutral-200 p-3 dark:border-neutral-800">
       <div className="mb-2 flex items-center gap-2 text-[13px]">
-        <Gamepad2 className="h-4 w-4" />
-        <span className="font-semibold">Bug Squash</span>
-        <span className="text-neutral-500">· tap the bugs</span>
+        <Sparkles className="h-4 w-4" />
+        <span className="font-semibold">Calm Bubbles</span>
+        <span className="text-neutral-500">· {total} popped</span>
         {onClose && <button onClick={onClose} className="ml-auto rounded p-1 hover:bg-neutral-100 dark:hover:bg-neutral-800" aria-label="Close game"><X className="h-3.5 w-3.5" /></button>}
       </div>
-      <div className="mb-2 flex justify-between font-mono text-[12px] text-neutral-500">
-        <span>Score {score}</span><span>Missed {missed}</span><span>{running ? `${left}s` : `Best ${best}`}</span>
-      </div>
-      <div className="mx-auto grid max-w-[240px] grid-cols-3 gap-2">
-        {Array.from({ length: CELLS }, (_, i) => (
-          <button key={i} onClick={() => hit(i)} aria-label={i === bug ? 'Bug — tap it' : 'Empty cell'}
-            className={cx('flex aspect-square items-center justify-center rounded-lg border transition-colors', i === bug ? 'border-neutral-900 bg-neutral-900 text-white dark:border-white dark:bg-white dark:text-black' : 'border-neutral-200 dark:border-neutral-800')}>
-            {i === bug && <Bug className="h-6 w-6" />}
-          </button>
+      <div className="relative h-[220px] select-none overflow-hidden rounded-lg bg-gradient-to-b from-sky-50 to-white dark:from-neutral-900 dark:to-neutral-950" style={{ touchAction: 'manipulation' }}>
+        {bubbles.map((b) => (
+          <div
+            key={b.id}
+            className={cx('absolute', !still && 'sf-float')}
+            style={{ left: `${b.x}%`, bottom: still ? `${20 + (b.id * 37) % 60}%` : -b.size, animationDuration: `${b.dur}s`, marginLeft: -b.size / 2 }}
+          >
+            <button
+              type="button"
+              onPointerDown={() => { if (!b.popped) pop(b.id); }}
+              aria-label="Bubble"
+              className={cx('block rounded-full border-2 shadow-[0_6px_16px_-6px_rgba(0,0,0,.25),inset_4px_4px_10px_rgba(255,255,255,.8)]', b.popped ? 'sf-pop' : 'sf-sway')}
+              style={{ width: b.size, height: b.size, borderColor: `${b.hue}`, background: `radial-gradient(circle at 32% 30%, #fff 0 12%, ${b.hue}aa 45%, ${b.hue} 100%)`, animationDelay: b.popped ? undefined : `${-(b.id % 5) * 0.4}s` }}
+            />
+          </div>
         ))}
+        <p className="sf-shimmer pointer-events-none absolute inset-x-0 bottom-2 text-center text-[12px] text-neutral-500" aria-live="polite">{line}</p>
       </div>
-      {!running && (
-        <button onClick={start} className="mt-3 w-full rounded-lg bg-accent-600 py-1.5 text-[13px] font-medium text-on-accent hover:bg-accent-700">
-          {left <= 0 ? `Score ${score} — play again` : 'Start (30 s)'}
-        </button>
-      )}
     </div>
   );
 }
@@ -124,9 +152,9 @@ export function WaitCompanion({ className }: { className?: string }) {
     <div className={cx('space-y-2', className)}>
       <div className="flex items-center gap-2 text-neutral-500">
         <TypingTicker />
-        {!play && <button onClick={() => setPlay(true)} className="ml-auto inline-flex items-center gap-1 rounded-md border border-neutral-200 px-2 py-0.5 text-[12px] hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-800"><Gamepad2 className="h-3.5 w-3.5" />Play while you wait</button>}
+        {!play && <button onClick={() => setPlay(true)} className="ml-auto inline-flex items-center gap-1 rounded-md border border-neutral-200 px-2 py-0.5 text-[12px] hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-800"><Sparkles className="h-3.5 w-3.5" />Relax while you wait</button>}
       </div>
-      {play && <BugSquash onClose={() => setPlay(false)} />}
+      {play && <CalmBubbles onClose={() => setPlay(false)} />}
     </div>
   );
 }
