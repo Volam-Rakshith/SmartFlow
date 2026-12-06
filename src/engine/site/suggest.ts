@@ -4,6 +4,10 @@ import { analyse } from '../requirements';
 import type { Analysis } from '../requirements';
 import type { BtnAction, Section, SiteButton, SiteField, SitePage, SitePlan, SiteStyle, FieldType } from './model';
 import { ACCENTS, defaultStyle, newButton, newSection, sid } from './model';
+import type { Profile } from './profile';
+import { extractProfile, isPersonalSite } from './profile';
+import type { Business } from './content';
+import { businessName, businessSection, detectBusiness, portfolioPages, portfolioSections, portfolioTagline } from './content';
 
 const cap = (s: string) => s.replace(/\s+/g, ' ').trim().replace(/^\w/, (c) => c.toUpperCase());
 const words = (s: string) => s.toLowerCase();
@@ -13,6 +17,23 @@ export function detectKind(text: string): SitePlan['kind'] {
   if (/\b(website|web\s*site|webpage|web\s+page|landing|portfolio|blog|site)\b/.test(t)) return 'website';
   if (/\b(app|application|android|mobile|phone|tracker|manager|management|dashboard|tool)\b/.test(t)) return 'app';
   return 'website';
+}
+
+/** A public website for a business (bakery, gym …) rather than a data-management app. */
+export function isBusinessWebsite(text: string): boolean {
+  return detectKind(text) === 'website' && !isPersonalSite(text) && !/\b(manage|management|system|track(?:er|ing)?|dashboard|crud|records|inventory|attendance|admin)\b/i.test(text);
+}
+
+/** The site's name: the person's name for a portfolio, the business name, or a short title. */
+export function siteNameFor(text: string, a: Analysis = analyse(text)): string {
+  const called = /\b(?:called|named|name\s+(?:it|is))\s+["“']?([A-Za-z0-9][\w' &.-]{0,40}?)["”']?(?=[.,!?]|$|\s+(?:that|which|with|for|and|in)\b)/i.exec(text);
+  if (called && !isPersonalSite(text)) return called[1].trim();
+  if (isPersonalSite(text)) return extractProfile(text).name || 'My Portfolio';
+  if (isBusinessWebsite(text)) {
+    const b = detectBusiness(text);
+    return businessName(text) || (b.kind === 'general' ? (a.title || 'My Website') : `My ${b.noun.charAt(0).toUpperCase()}${b.noun.slice(1)}`);
+  }
+  return a.title || 'My Site';
 }
 
 /** True when the description asks for a website or an app with screens (not a script). */
@@ -40,8 +61,9 @@ const PAGE_SETS: Array<[RegExp, string[]]> = [
 
 /** Suggested page names for an idea. */
 export function suggestPages(text: string, a: Analysis = analyse(text)): string[] {
+  if (isPersonalSite(text)) return portfolioPages(extractProfile(text));
   for (const [re, pages] of PAGE_SETS) if (re.test(text)) return pages;
-  if (a.domain && a.appType !== 'static-site') {
+  if (a.domain && a.appType !== 'static-site' && !isBusinessWebsite(text)) {
     const ents = a.domain.features.filter((f) => f.entity).map((f) => f.name.replace(/\s*(management|records|tracking|catalogue|directory)$/i, '').trim());
     return ['Dashboard', ...ents.slice(0, 4)];
   }
@@ -65,7 +87,13 @@ export function parsePageNames(answer: string, fallback: string[]): string[] {
   return unique.length ? unique.slice(0, 10) : fallback;
 }
 
-export interface Ctx { site: string; text: string; analysis: Analysis }
+export interface Ctx {
+  site: string; text: string; analysis: Analysis;
+  /** Set for portfolios / "website about me": facts from the person's description. */
+  profile?: Profile;
+  /** What kind of business the site is for, plus real contact details found in the description. */
+  business?: Business;
+}
 
 const field = (label: string, type: FieldType = 'text', required = false): SiteField => ({ label, type, required });
 const guessFieldType = (label: string): FieldType => {
@@ -107,12 +135,28 @@ const singular = (s: string) => cap(s.replace(/ies$/i, 'y').replace(/(?<![su])s$
 
 export function makeSection(type: Section['type'], ctx: Ctx, page: string, hint = ''): Section {
   const site = ctx.site;
+  if (ctx.profile) {
+    const pf = ctx.profile;
+    const own = portfolioSections(page, pf, site)?.find((x) => x.type === type);
+    if (own) return own;
+    for (const probe of ['Home', 'About', 'Projects', 'Skills', 'Contact']) {
+      const found = type !== 'hero' && type !== 'text' ? portfolioSections(probe, pf, site)?.find((x) => x.type === type) : undefined;
+      if (found) return found;
+    }
+  } else if (ctx.business && !hint && !(/^dashboard|overview$/i.test(page) && ctx.analysis.domain)) {
+    const own = businessSection(type, page, site, ctx.business);
+    if (own) return own;
+  }
   switch (type) {
     case 'hero':
       return newSection('hero', { heading: page.toLowerCase() === 'home' || page.toLowerCase() === 'dashboard' ? site : page, text: page.toLowerCase() === 'home' ? `Welcome to ${site}.` : `Everything about ${page.toLowerCase()} in one place.` });
     case 'text':
       return newSection('text', { heading: /about/i.test(page) ? `About ${site}` : page, text: `Write about ${page.toLowerCase()} here. Tell visitors who you are, what you offer and why it matters.\n\nUse short paragraphs — they read well on phones.` });
     case 'cards': {
+      if (/^dashboard|overview$/i.test(page) && ctx.analysis.domain) {
+        const feats = ctx.analysis.domain.features.filter((f) => f.entity).slice(0, 6);
+        return newSection('cards', { heading: 'What you can do', items: feats.map((f) => ({ title: f.name, text: `Add, search, edit and delete ${f.name.replace(/\s*(management|records|tracking|catalogue|directory)$/i, '').toLowerCase()} — saved on this device.`, extra: '' })) });
+      }
       const menu = /menu|food|dish|product|shop|price/i.test(page + ' ' + hint);
       const proj = /project|work|portfolio/i.test(page + ' ' + hint);
       const items = menu
@@ -146,7 +190,11 @@ export function makeSection(type: Section['type'], ctx: Ctx, page: string, hint 
     case 'pricing':
       return newSection('pricing', { heading: 'Pricing', items: [{ title: 'Basic', extra: '₹499/mo', text: 'Feature one\nFeature two' }, { title: 'Pro', extra: '₹999/mo', text: 'Everything in Basic\nFeature three\nPriority support' }, { title: 'Team', extra: '₹1,999/mo', text: 'Everything in Pro\nUp to 10 people' }] });
     case 'stats':
-      return newSection('stats', { heading: '', items: [{ title: '120+', text: 'Happy customers', extra: '' }, { title: '5', text: 'Years of experience', extra: '' }, { title: '24/7', text: 'Support', extra: '' }] });
+      return newSection('stats', { heading: '', items: [{ title: '0', text: 'Replace with a real number', extra: '' }, { title: '0', text: 'Another key figure', extra: '' }] });
+    case 'skills':
+      return newSection('skills', { heading: 'Skills', items: [{ title: 'HTML & CSS', text: '', extra: 'Building' }, { title: 'JavaScript', text: '', extra: 'Building' }, { title: 'A new skill', text: '', extra: 'Learning' }] });
+    case 'timeline':
+      return newSection('timeline', { heading: 'Timeline', items: [{ title: 'First milestone', text: 'What happened.', extra: '2024' }, { title: 'Next milestone', text: 'What happened.', extra: '2025' }] });
     case 'buttons':
     default:
       return newSection('buttons', { heading: '' });
@@ -155,11 +203,13 @@ export function makeSection(type: Section['type'], ctx: Ctx, page: string, hint 
 
 const PAGE_DEFAULTS: Array<[RegExp, Section['type'][]]> = [
   [/^(home|landing|welcome|main|start)$/i, ['hero', 'cards']],
-  [/^dashboard|overview$/i, ['hero', 'stats']],
-  [/about|story|who/i, ['text', 'stats']],
+  [/^dashboard|overview$/i, ['hero', 'cards']],
+  [/about|story|who/i, ['text']],
   [/contact|reach|enquir|support/i, ['form', 'contact']],
   [/menu|services?|products?|shop|store|courses?|classes|offer/i, ['cards']],
-  [/projects?|work|portfolio|skills?|team|testimonials?|reviews?/i, ['cards']],
+  [/skills?|expertise/i, ['skills']],
+  [/journey|experience|education|timeline|career/i, ['timeline']],
+  [/projects?|work|portfolio|team|testimonials?|reviews?/i, ['cards']],
   [/gallery|photos?|images?|pictures?/i, ['gallery']],
   [/faq|help|questions/i, ['faq']],
   [/pricing|prices|plans?|packages?|fees/i, ['pricing']],
@@ -174,9 +224,15 @@ const ENTITY_WORDS = /\b(tasks?|to-?dos?|notes?|items?|students?|books?|members?
 
 /** Default sections for a page, from its name and the overall idea. */
 export function defaultSections(page: string, ctx: Ctx): Section[] {
-  const isAppEntity = ctx.analysis.domain && ctx.analysis.appType !== 'static-site' && entityFields(ctx, page);
+  if (ctx.profile) {
+    const own = portfolioSections(page, ctx.profile, ctx.site);
+    if (own) return own;
+  }
+  // Contact details only when the description has real ones (no example.com / 90000 00000 filler).
+  const real = (s: Section) => s.type !== 'contact' || s.items.some((i) => i.text && !/example\.com|90000 00000|your street/i.test(i.text));
+  const isAppEntity = ctx.analysis.domain && ctx.analysis.appType !== 'static-site' && !isBusinessWebsite(ctx.text) && entityFields(ctx, page);
   if (isAppEntity || (ENTITY_WORDS.test(page) && detectKind(ctx.text) === 'app' && !/^(home|about|contact)$/i.test(page))) return [makeSection('list', ctx, page)];
-  for (const [re, types] of PAGE_DEFAULTS) if (re.test(page)) return types.map((t) => makeSection(t, ctx, page));
+  for (const [re, types] of PAGE_DEFAULTS) if (re.test(page)) { const out = types.map((t) => makeSection(t, ctx, page)).filter(real); if (out.length) return out; }
   return [makeSection('text', ctx, page)];
 }
 
@@ -261,14 +317,14 @@ export function parseButtons(answer: string, pages: SitePage[]): SiteButton[] {
 }
 
 /** Suggested buttons for a page (used by "use suggested"). */
-export function suggestButtons(page: SitePage, pages: SitePage[]): SiteButton[] {
+export function suggestButtons(page: SitePage, pages: SitePage[], personal = false): SiteButton[] {
   const others = pages.filter((p) => p.id !== page.id);
   const contact = others.find((p) => /contact|rsvp|book|sign/i.test(p.name));
   const main = others.find((p) => !/contact|about|settings/i.test(p.name)) ?? others[0];
   const b: SiteButton[] = [];
   if (page.sections.some((s) => s.type === 'hero')) {
-    if (main) b.push(newButton(`View ${main.name.toLowerCase()}`, { type: 'page', pageId: main.id }));
-    if (contact) b.push(newButton(contact.name === 'Contact' ? 'Contact us' : contact.name, { type: 'page', pageId: contact.id }, 'secondary'));
+    if (main) b.push(newButton(personal ? `See my ${main.name.toLowerCase()}` : `View ${main.name.toLowerCase()}`, { type: 'page', pageId: main.id }));
+    if (contact) b.push(newButton(contact.name === 'Contact' ? (personal ? 'Contact me' : 'Contact us') : contact.name, { type: 'page', pageId: contact.id }, 'secondary'));
   }
   return b;
 }
@@ -314,14 +370,17 @@ export function parseStyle(answer: string, base: SiteStyle): SiteStyle {
 /** Builds a complete plan from an idea using only suggestions (used for "skip the questions"). */
 export function planFromIdea(text: string, name?: string): SitePlan {
   const analysis = analyse(text);
-  const kind = detectKind(text);
-  const site = name || analysis.title || 'My Site';
-  const ctx: Ctx = { site, text, analysis };
+  const personal = isPersonalSite(text);
+  const kind = personal ? 'website' : detectKind(text);
+  const site = name || siteNameFor(text, analysis);
+  const ctx = ctxFor(text, site, analysis);
   const pages: SitePage[] = suggestPages(text, analysis).map((n) => ({ id: sid('p'), name: n, sections: defaultSections(n, ctx) }));
-  const withButtons = pages.map((p) => attachButtons(p, suggestButtons(p, pages)));
-  return { version: 1, kind, name: site, tagline: '', style: defaultStyle(kind), pages: withButtons };
+  const withButtons = pages.map((p) => attachButtons(p, suggestButtons(p, pages, personal)));
+  const tagline = ctx.profile ? portfolioTagline(ctx.profile) : '';
+  return { version: 1, kind, name: site, tagline: tagline.slice(0, 200), style: defaultStyle(kind), pages: withButtons, idea: text.slice(0, 8000) };
 }
 
-export function ctxFor(text: string, site: string): Ctx {
-  return { site, text, analysis: analyse(text) };
+export function ctxFor(text: string, site: string, analysis: Analysis = analyse(text)): Ctx {
+  if (isPersonalSite(text)) return { site, text, analysis, profile: extractProfile(text) };
+  return { site, text, analysis, business: detectBusiness(text) };
 }

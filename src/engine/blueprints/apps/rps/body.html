@@ -1,0 +1,21 @@
+    <section class="panel">
+      <div class="row spread">
+        <div class="seg" role="group" aria-label="Match length">
+          <button type="button" data-target="0">Endless</button>
+          <button type="button" data-target="3">Best of 5</button>
+        </div>
+        <button class="btn ghost" type="button" id="reset">Reset</button>
+      </div>
+      <div class="board">
+        <div class="side"><span class="muted">You</span><div class="hand" id="you">❔</div><strong id="sy">0</strong></div>
+        <div class="vs">VS</div>
+        <div class="side"><span class="muted">Computer</span><div class="hand" id="cpu">❔</div><strong id="sc">0</strong></div>
+      </div>
+      <p class="status" id="status" aria-live="polite">Make your move!</p>
+      <div class="choices" role="group" aria-label="Your move">
+        <button type="button" class="choice" data-move="rock"><span>✊</span>Rock</button>
+        <button type="button" class="choice" data-move="paper"><span>✋</span>Paper</button>
+        <button type="button" class="choice" data-move="scissors"><span>✌️</span>Scissors</button>
+      </div>
+      <ol class="history" id="history" aria-label="Last rounds"></ol>
+    </section>

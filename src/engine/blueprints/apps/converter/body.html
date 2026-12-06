@@ -1,0 +1,15 @@
+    <section class="panel">
+      <div class="cats" id="cats" role="group" aria-label="What to convert"></div>
+      <div class="conv">
+        <label>From<input id="value" type="number" inputmode="decimal" value="1" aria-label="Value"></label>
+        <select id="from" aria-label="From unit"></select>
+        <button class="icon-btn swap" type="button" id="swap" aria-label="Swap units">⇅</button>
+        <label>To<output id="result" class="result">—</output></label>
+        <select id="to" aria-label="To unit"></select>
+      </div>
+      <p class="muted formula" id="formula"></p>
+    </section>
+    <section class="panel">
+      <strong>All units</strong>
+      <ul class="all" id="all"></ul>
+    </section>

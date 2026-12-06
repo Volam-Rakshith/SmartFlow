@@ -1,0 +1,13 @@
+.big { text-align: center; font-size: 1.3rem; font-weight: 750; margin: 22px 0 14px; min-height: 1.6em; }
+.big.hot { color: var(--bad); } .big.cold { color: #2563eb; } .big.win { color: var(--good); animation: pop 0.4s; }
+.range { height: 10px; border-radius: 999px; background: var(--bg); border: 1px solid var(--border); overflow: hidden; position: relative; }
+.range-fill { position: absolute; top: 0; bottom: 0; background: var(--accent); border-radius: 999px; transition: left 0.35s, width 0.35s; }
+.center { text-align: center; margin: 8px 0 14px; font-size: 0.9rem; }
+.guess { flex-wrap: nowrap; }
+.guess input { flex: 1; font-size: 1.15rem; text-align: center; }
+.guess.shake { animation: shake 0.3s; }
+.center-row { justify-content: center; margin-top: 14px; }
+.history { list-style: none; padding: 0; margin: 14px 0 0; display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.history li { padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border); font-size: 0.85rem; font-weight: 600; }
+.history li.up::after { content: ' ↑'; color: var(--muted); } .history li.down::after { content: ' ↓'; color: var(--muted); }
+.history li.ok { background: var(--good); color: #fff; border-color: var(--good); }

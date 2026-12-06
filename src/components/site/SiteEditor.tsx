@@ -16,6 +16,8 @@ const ITEM_LABELS: Partial<Record<SectionType, [string, string, string]>> = {
   pricing: ['Plan', 'Features (one per line)', 'Price'],
   stats: ['Number', 'Label', ''],
   contact: ['Label (Email, Phone, Address…)', 'Value', ''],
+  skills: ['Skill', 'Short note (optional)', 'Group (e.g. Building, Learning)'],
+  timeline: ['Milestone', 'Details', 'When (e.g. 2024, Now)'],
 };
 const FIELD_TYPES: Array<[FieldType, string]> = [['text', 'Text'], ['email', 'Email'], ['number', 'Number'], ['date', 'Date'], ['tel', 'Phone'], ['textarea', 'Long text'], ['password', 'Password'], ['checkbox', 'Yes / no']];
 const ACTIONS: Array<[BtnAction['type'], string]> = [['page', 'Open a page'], ['url', 'Open a link'], ['email', 'Send an email'], ['phone', 'Call a number'], ['message', 'Show a message'], ['theme', 'Switch dark mode'], ['top', 'Scroll to top']];
@@ -75,8 +77,8 @@ function ButtonsEditor({ buttons, pages, onChange }: { buttons: SiteButton[]; pa
 function SectionBody({ s, pages, onChange }: { s: Section; pages: SitePage[]; onChange: (patch: Partial<Section>) => void }) {
   const labels = ITEM_LABELS[s.type];
   const hasHeading = s.type !== 'buttons' || true;
-  const hasText = ['hero', 'text', 'cards', 'form', 'list'].includes(s.type);
-  const hasButtons = !['form', 'list', 'stats', 'gallery', 'faq'].includes(s.type);
+  const hasText = ['hero', 'text', 'cards', 'form', 'list', 'skills'].includes(s.type);
+  const hasButtons = !['form', 'list', 'stats', 'gallery', 'faq', 'skills', 'timeline'].includes(s.type);
   return (
     <div className="space-y-3">
       {hasHeading && <label className="block"><span className={label}>{s.type === 'hero' ? 'Big heading' : 'Heading'}</span><Input value={s.heading} onChange={(e) => onChange({ heading: e.target.value })} /></label>}
@@ -210,7 +212,7 @@ export function SiteEditor({ plan, onChange, pageIdx, setPageIdx, idea }: { plan
   const addPage = () => {
     const name = newPage.trim().slice(0, 40);
     if (!name) return;
-    const p: SitePage = { id: sid('p'), name, sections: defaultSections(name, ctxFor(idea, plan.name)) };
+    const p: SitePage = { id: sid('p'), name, sections: defaultSections(name, ctxFor(plan.idea ?? idea, plan.name)) };
     setPages([...plan.pages, p]);
     setPageIdx(plan.pages.length);
     setNewPage('');

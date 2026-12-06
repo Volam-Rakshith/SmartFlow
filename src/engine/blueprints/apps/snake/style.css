@@ -1,0 +1,11 @@
+.stage { position: relative; margin: 16px auto 0; max-width: 400px; aspect-ratio: 1; }
+canvas { width: 100%; height: 100%; display: block; border-radius: 16px; background: var(--bg); border: 1px solid var(--border); touch-action: none; }
+.overlay { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center; padding: 20px; border-radius: 16px; background: color-mix(in srgb, var(--card) 82%, transparent); backdrop-filter: blur(3px); }
+.overlay[hidden] { display: none; }
+.overlay h2 { margin: 0; font-size: 1.6rem; }
+.overlay p { margin: 0 0 8px; }
+.pad { display: grid; grid-template-columns: repeat(3, 56px); grid-template-rows: repeat(3, 56px); gap: 8px; justify-content: center; margin-top: 16px; }
+.pad .icon-btn { width: 56px; height: 56px; border-radius: 16px; }
+.pad .up { grid-column: 2; grid-row: 1; } .pad .left { grid-column: 1; grid-row: 2; } .pad .pause { grid-column: 2; grid-row: 2; font-size: 0.85rem; }
+.pad .right { grid-column: 3; grid-row: 2; } .pad .down { grid-column: 2; grid-row: 3; }
+@media (hover: hover) and (min-width: 700px) { .pad { display: none; } }

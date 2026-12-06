@@ -1,6 +1,7 @@
 // Requirement analysis + technology recommendation (deterministic, rule-based).
 // Used by the New Project wizard and by the built-in (non-AI) assistant.
 
+import { extractProfile, isPersonalSite } from './site/profile';
 import type { StackId } from './stacks';
 import { STACKS } from './stacks';
 import { detectIntegrations } from './integrations';
@@ -193,9 +194,15 @@ const TYPE_TO_STACK: Record<AppType, { stack: StackId; reason: string }> = {
 /** Analyses the user's description (all user messages joined). */
 export function analyse(text: string): Analysis {
   const t = text.replace(/\s+/g, ' ').trim();
-  const domain = DOMAINS.map((d) => ({ d, hits: (t.match(new RegExp(d.keywords.source, 'gi')) ?? []).length })).filter((x) => x.hits > 0).sort((a, b) => b.hits - a.hits)[0]?.d;
-  const appType = classifyAppType(t, domain);
-  const preferred = detectPreference(t);
+  // Intent first: "a portfolio website about me … I'm a student …" is a personal website, even when
+  // the bio mentions words like "student" or "projects" more often than "portfolio".
+  const personal = isPersonalSite(t);
+  const domain = personal ? undefined : DOMAINS.map((d) => ({ d, hits: (t.match(new RegExp(d.keywords.source, 'gi')) ?? []).length })).filter((x) => x.hits > 0).sort((a, b) => b.hits - a.hits)[0]?.d;
+  const appType = personal ? 'static-site' : classifyAppType(t, domain);
+  // In a bio, "I know Python and React" are skills — only "build it in React" is a preference.
+  const preferred = personal
+    ? detectPreference(/\b(?:in|using|with|built\s+(?:with|in)|use)\s+(?:react(?:\s*(?:\+|and|with)?\s*(?:typescript|ts))?|html(?:\s*,?\s*css)?|plain\s+javascript|vanilla\s+js)\b/i.exec(t)?.[0] ?? '')
+    : detectPreference(t);
   let unsupported: UnsupportedTech | undefined;
   for (const u of UNSUPPORTED) if (u.re.test(t)) { unsupported = { tech: u.tech, suggestion: u.suggestion, note: u.note }; break; }
   const wantsAll = /\b(all\s+(?:of\s+)?(?:them|those|these|features|of\s+it)|everything|all\s+the\s+(?:above|features)|the\s+full\s+set|yes,?\s+all)\b/i.test(t);
@@ -205,13 +212,13 @@ export function analyse(text: string): Analysis {
   const recommended = preferred
     ? { stack: preferred, reason: preferenceReason(preferred, appType) }
     : unsupported ? { stack: unsupported.suggestion, reason: `${unsupported.tech} is not supported yet. ${unsupported.note}` } : recommendedBase;
-  const customEntities = domain ? [] : extractEntities(t);
+  const customEntities = domain || personal ? [] : extractEntities(t);
   const integrations = detectIntegrations(t, recommended.stack);
   const questions: string[] = [];
-  const meaningful = domain || customEntities.length || appType === 'script' && t.split(' ').length > 5;
+  const meaningful = personal || domain || customEntities.length || appType === 'script' && t.split(' ').length > 5;
   if (!meaningful) questions.push('What should the application do, and who will use it?');
   if (domain && !wantsAll && mentionedFeatures.length === 0) questions.push(`What features should it include? ${listJoin(suggestedFeatures)} — or something else?`);
-  const title = domain ? domain.title : titleFrom(t);
+  const title = personal ? (extractProfile(t).name || 'My Portfolio') : domain ? domain.title : titleFrom(t);
   return {
     text: t, title, domain, appType, suggestedFeatures, mentionedFeatures, wantsAll, preferred, unsupported, recommended, integrations, customEntities, questions,
     enoughInfo: questions.length === 0,

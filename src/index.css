@@ -74,6 +74,8 @@ button, [role="button"] { touch-action: manipulation; }
 .sf-siteflow .react-flow__edge-textbg { fill: #fff; stroke: #d4d4d4; }
 .dark .sf-siteflow .react-flow__edge-textbg { fill: #171717; stroke: #404040; }
 .sf-siteflow .react-flow__edge-text { font-size: 11px; font-weight: 600; }
+.sf-siteflow .react-flow__handle { width: 10px; height: 10px; }
+.sf-siteflow .react-flow__handle::after { content: ''; position: absolute; inset: -11px; border-radius: 9999px; } /* ~32px finger target */
 .sf-new-handle { width: 14px !important; height: 14px !important; bottom: -8px !important; background: #111 !important; border: 2px solid #fff !important; }
 .dark .sf-new-handle { background: #fff !important; border-color: #111 !important; }
 

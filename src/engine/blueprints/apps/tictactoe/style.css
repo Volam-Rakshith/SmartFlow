@@ -1,0 +1,23 @@
+.scores { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 18px 0 6px; }
+.score { border: 1px solid var(--border); border-radius: 14px; padding: 10px; text-align: center; background: var(--bg); transition: border-color 0.2s, box-shadow 0.2s; }
+.score span { display: block; font-size: 0.78rem; color: var(--muted); font-weight: 600; }
+.score strong { font-size: 1.5rem; }
+.score.turn { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.status { text-align: center; font-weight: 700; font-size: 1.1rem; min-height: 1.6em; margin: 12px 0; }
+.board { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; aspect-ratio: 1; max-width: 380px; margin: 0 auto; }
+.cell {
+  border: 1px solid var(--border); border-radius: 16px; background: var(--bg);
+  font-size: clamp(2.4rem, 12vw, 3.6rem); font-weight: 800; color: var(--fg);
+  display: flex; align-items: center; justify-content: center; cursor: pointer;
+  transition: background 0.2s, transform 0.15s, border-color 0.2s;
+}
+.cell:hover:not(:disabled) { background: var(--accent-soft); }
+.cell:active:not(:disabled) { transform: scale(0.96); }
+.cell:disabled { cursor: default; }
+.cell span { animation: pop 0.28s cubic-bezier(.2,.8,.2,1) both; }
+.cell.x span { color: var(--accent); }
+.cell.win { background: var(--accent); border-color: var(--accent); }
+.cell.win span { color: var(--on-accent); }
+.actions { justify-content: center; margin-top: 18px; }
+.hint { text-align: center; font-size: 0.82rem; }
+.board.shake { animation: shake 0.3s; }

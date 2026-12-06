@@ -1,3 +1,4 @@
+import { coerceAppChoice } from '../engine/blueprints';
 import { create } from 'zustand';
 import { coerceSitePlan } from '../engine/site/model';
 import type { SitePlan } from '../engine/site/model';
@@ -91,6 +92,7 @@ export function coerceProject(raw: unknown, keepId = true): Project {
     generatedAt: Number.isFinite(r.generatedAt) ? r.generatedAt : undefined,
     filesEdited: !!r.filesEdited,
     site: coerceSitePlan(r.site),
+    app: coerceAppChoice(r.app),
   };
 }
 

@@ -1,0 +1,25 @@
+    <section class="panel calc">
+      <div class="screen" aria-live="polite">
+        <div class="expr" id="expr"></div>
+        <div class="out" id="out">0</div>
+      </div>
+      <div class="keys" id="keys">
+        <button type="button" data-k="C" class="fn">AC</button>
+        <button type="button" data-k="back" class="fn" aria-label="Delete">⌫</button>
+        <button type="button" data-k="%" class="fn">%</button>
+        <button type="button" data-k="/" class="op" aria-label="Divide">÷</button>
+        <button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button>
+        <button type="button" data-k="*" class="op" aria-label="Multiply">×</button>
+        <button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button>
+        <button type="button" data-k="-" class="op" aria-label="Minus">−</button>
+        <button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button>
+        <button type="button" data-k="+" class="op" aria-label="Plus">+</button>
+        <button type="button" data-k="(" class="fn">(</button><button type="button" data-k="0">0</button><button type="button" data-k=".">.</button>
+        <button type="button" data-k="=" class="eq" aria-label="Equals">=</button>
+        <button type="button" data-k=")" class="fn">)</button>
+      </div>
+    </section>
+    <section class="panel">
+      <div class="row spread"><strong>History</strong><button class="btn ghost" type="button" id="clear-history">Clear</button></div>
+      <ol class="history" id="history"></ol>
+    </section>

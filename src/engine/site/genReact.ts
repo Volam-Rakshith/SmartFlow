@@ -10,7 +10,7 @@ const txt = (s: string) => `{${J(s)}}`;
 const compName = (name: string, used: Set<string>) => {
   let n = name.replace(/[^A-Za-z0-9 ]/g, ' ').split(/\s+/).filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join('') || 'Page';
   if (/^\d/.test(n)) n = 'Page' + n;
-  if (['App', 'React', 'Btn', 'Cards', 'Pricing', 'Stats', 'Gallery', 'Faq', 'ContactDetails', 'SiteForm', 'ManagedList'].includes(n)) n += 'Page';
+  if (['App', 'React', 'Btn', 'Cards', 'Pricing', 'Stats', 'Gallery', 'Faq', 'ContactDetails', 'SiteForm', 'ManagedList', 'Skills', 'Timeline'].includes(n)) n += 'Page';
   const base = n; let i = 2;
   while (used.has(n)) n = base + i++;
   used.add(n);
@@ -57,6 +57,10 @@ function sectionJsx(s: Section, slugs: Map<string, string>): string {
       return `    <section className="section">\n${h2}${s.text ? `${p}<p className="muted">${txt(s.text)}</p>\n` : ''}${p}<SiteForm formKey=${J(keyOf(s))} submitLabel=${J(s.submitLabel || 'Submit')} />\n    </section>`;
     case 'list':
       return `    <section className="section">\n${h2}${s.text ? `${p}<p className="muted">${txt(s.text)}</p>\n` : ''}${p}<ManagedList listKey=${J(keyOf(s))} />\n    </section>`;
+    case 'skills':
+      return `    <section className="section">\n${h2}${s.text ? `${p}<p className="muted">${txt(s.text)}</p>\n` : ''}${p}<Skills items={${items}} />\n    </section>`;
+    case 'timeline':
+      return `    <section className="section">\n${h2}${p}<Timeline items={${items}} />\n    </section>`;
     default:
       return `    <section className="section">\n${h2}${btnRow(s, slugs, p)}    </section>`;
   }
@@ -125,6 +129,38 @@ export function Gallery({ items }: { items: Item[] }) {
         </figure>
       ))}
     </div>
+  );
+}
+
+export function Skills({ items }: { items: Item[] }) {
+  const groups: Array<[string, Item[]]> = [];
+  for (const it of items) {
+    const g = groups.find(([name]) => name === it.extra.trim());
+    if (g) g[1].push(it); else groups.push([it.extra.trim(), [it]]);
+  }
+  return (
+    <div className="skill-groups">
+      {groups.map(([name, list]) => (
+        <div className="skill-group" key={name}>
+          {name && <h3>{name}</h3>}
+          <ul className="chips">{list.map((s, i) => <li className="chip" key={i} title={s.text || undefined}>{s.title}</li>)}</ul>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function Timeline({ items }: { items: Item[] }) {
+  return (
+    <ol className="timeline">
+      {items.map((t, i) => (
+        <li key={i}>
+          {t.extra && <span className="when">{t.extra}</span>}
+          <h3>{t.title}</h3>
+          {t.text && <p className="muted">{t.text}</p>}
+        </li>
+      ))}
+    </ol>
   );
 }
 
@@ -312,7 +348,7 @@ export function reactSiteFiles(plan: SitePlan, ts = false): Record<string, strin
   src['src/siteData.ts'] = `// Form and list definitions used by the section components.\nexport interface FieldDef { name: string; label: string; type: string; required: boolean }\n\nexport const FORMS: Record<string, { fields: FieldDef[]; success: string }> = ${JSON.stringify(cfg.forms, null, 2)};\n\nexport const LISTS: Record<string, { item: string; fields: FieldDef[] }> = ${JSON.stringify(cfg.lists, null, 2)};\n`;
   src['src/lib/store.ts'] = STORE_TS(siteKey);
   src['src/components/Sections.tsx'] = SECTIONS_TSX;
-  const map: Partial<Record<Section['type'], string>> = { cards: 'Cards', pricing: 'Pricing', stats: 'Stats', gallery: 'Gallery', faq: 'Faq', contact: 'ContactDetails', form: 'SiteForm', list: 'ManagedList' };
+  const map: Partial<Record<Section['type'], string>> = { cards: 'Cards', pricing: 'Pricing', stats: 'Stats', gallery: 'Gallery', faq: 'Faq', contact: 'ContactDetails', form: 'SiteForm', list: 'ManagedList', skills: 'Skills', timeline: 'Timeline' };
   for (const { page, comp } of pages) {
     const usedComps = new Set<string>();
     if (page.sections.some((s) => s.buttons.length)) usedComps.add('Btn');

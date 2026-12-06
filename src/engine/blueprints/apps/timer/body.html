@@ -1,0 +1,19 @@
+    <section class="panel">
+      <div class="seg wide" role="group" aria-label="Mode">
+        <button type="button" data-mode="focus">Focus</button>
+        <button type="button" data-mode="short">Short break</button>
+        <button type="button" data-mode="long">Long break</button>
+        <button type="button" data-mode="stopwatch">Stopwatch</button>
+      </div>
+      <div class="dial">
+        <svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="54" class="track"/><circle cx="60" cy="60" r="54" class="arc" id="arc"/></svg>
+        <div class="readout"><div class="time" id="time" aria-live="off">25:00</div><div class="muted" id="label">Focus</div></div>
+      </div>
+      <div class="row center">
+        <button class="btn" type="button" id="toggle">Start</button>
+        <button class="btn ghost" type="button" id="reset">Reset</button>
+        <button class="btn ghost" type="button" id="lap" hidden>Lap</button>
+      </div>
+      <p class="muted center small" id="sessions"></p>
+      <ol class="laps" id="laps"></ol>
+    </section>

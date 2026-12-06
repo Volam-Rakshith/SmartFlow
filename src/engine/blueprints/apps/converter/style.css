@@ -1,0 +1,10 @@
+.cats { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+.cats button { border: 1px solid var(--border); background: var(--bg); color: var(--fg); padding: 8px 14px; border-radius: 999px; font: inherit; font-weight: 600; cursor: pointer; }
+.cats button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.conv { display: grid; gap: 10px; }
+.result { display: block; font-size: 1.6rem; font-weight: 750; padding: 8px 2px; word-break: break-all; }
+#value { font-size: 1.4rem; font-weight: 700; }
+.swap { justify-self: center; }
+.formula { font-size: 0.85rem; margin: 12px 0 0; }
+.all { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 6px; }
+.all li { display: flex; justify-content: space-between; gap: 10px; padding: 9px 12px; border-radius: 10px; background: var(--bg); font-variant-numeric: tabular-nums; }

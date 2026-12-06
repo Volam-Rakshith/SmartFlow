@@ -4,32 +4,22 @@ import { ArrowRight, MessageSquareText, Sparkles } from 'lucide-react';
 import type { SitePlan } from '../../engine/site/model';
 import { STARTERS, layoutPlan, planFromStarter } from '../../engine/site/graph';
 import { planFromIdea } from '../../engine/site/suggest';
-import { Button, Input } from '../ui';
-
-function MiniMap({ pages }: { pages: string[] }) {
-  // Tiny flowchart preview: first page on top, the others below with arrows.
-  const [first, ...rest] = pages;
-  return (
-    <div className="flex flex-col items-center gap-1" aria-hidden>
-      <span className="rounded-md border border-neutral-900 bg-neutral-900 px-2 py-0.5 text-[10px] font-semibold text-white dark:border-white dark:bg-white dark:text-black">{first}</span>
-      {rest.length > 0 && <span className="h-2 w-px bg-neutral-400" />}
-      <div className="flex flex-wrap justify-center gap-1">
-        {rest.map((p) => <span key={p} className="rounded-md border border-neutral-300 bg-white px-1.5 py-0.5 text-[10px] dark:border-neutral-700 dark:bg-neutral-900">{p}</span>)}
-      </div>
-    </div>
-  );
-}
+import { MiniMap, Understood } from './Understood';
+import { Button, Input, Textarea } from '../ui';
 
 export function SiteStart({ initialIdea, onCreate, onInterview }: { initialIdea: string; onCreate: (plan: SitePlan, idea: string) => void; onInterview: () => void }) {
   const [name, setName] = useState('');
   const [idea, setIdea] = useState(initialIdea);
+  const [extra, setExtra] = useState('');
+  const join = (base: string) => [base.trim(), extra.trim()].filter(Boolean).join('\n\n');
   return (
     <div className="space-y-5">
       {initialIdea && (
         <div className="anim-fade-up rounded-xl border border-neutral-900 bg-white p-4 dark:border-white dark:bg-neutral-900">
           <p className="text-[12px] font-semibold uppercase tracking-wide text-neutral-500">From your chat</p>
           <p className="mt-1 line-clamp-3 text-sm">{initialIdea}</p>
-          <Button className="mt-3" variant="primary" icon={<Sparkles className="h-4 w-4" />} onClick={() => onCreate(layoutPlan(planFromIdea(initialIdea, name.trim() || undefined)), initialIdea)}>Draw the flowchart for this</Button>
+          <Understood text={join(initialIdea)} extra={extra} setExtra={setExtra} />
+          <Button className="mt-3" variant="primary" icon={<Sparkles className="h-4 w-4" />} onClick={() => onCreate(layoutPlan(planFromIdea(join(initialIdea), name.trim() || undefined)), join(initialIdea))}>Draw the flowchart for this</Button>
         </div>
       )}
       <div>
@@ -59,10 +49,12 @@ export function SiteStart({ initialIdea, onCreate, onInterview }: { initialIdea:
       </div>
       {!initialIdea && (
         <div>
-          <h2 className="text-sm font-semibold">2. Or describe it in one line</h2>
-          <form className="mt-2 flex max-w-xl gap-1.5" onSubmit={(e) => { e.preventDefault(); if (idea.trim()) onCreate(layoutPlan(planFromIdea(idea.trim(), name.trim() || undefined)), idea.trim()); }}>
-            <Input aria-label="Describe your site" value={idea} onChange={(e) => setIdea(e.target.value.slice(0, 600))} placeholder="A website for my bakery with a menu and contact form" className="min-w-0 flex-1" />
-            <Button type="submit" variant="primary" icon={<Sparkles className="h-4 w-4" />} disabled={!idea.trim()}>Draw it</Button>
+          <h2 className="text-sm font-semibold">2. Or describe it in your own words</h2>
+          <p className="mt-0.5 text-[12px] text-neutral-500">Write as much as you like — for a portfolio, paste your bio (name, studies, skills, projects, links).</p>
+          <form className="mt-2 flex max-w-xl flex-col gap-1.5" onSubmit={(e) => { e.preventDefault(); if (idea.trim()) onCreate(layoutPlan(planFromIdea(join(idea), name.trim() || undefined)), join(idea)); }}>
+            <Textarea aria-label="Describe your site" rows={4} value={idea} onChange={(e) => setIdea(e.target.value.slice(0, 8000))} placeholder="A website for my bakery with a menu and contact form — or: make me a portfolio website about me. I'm …" className="min-w-0" />
+            <Understood text={join(idea)} extra={extra} setExtra={setExtra} />
+            <Button className="self-start" type="submit" variant="primary" icon={<Sparkles className="h-4 w-4" />} disabled={!idea.trim()}>Draw it</Button>
           </form>
         </div>
       )}

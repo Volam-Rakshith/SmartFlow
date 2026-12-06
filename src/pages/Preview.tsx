@@ -169,6 +169,7 @@ function ConsoleRunner({ lang }: { lang: 'js' | 'py' }) {
   const pyStop = useRef<(() => void) | null>(null);
   const pyInputs = useRef<string[]>([]);
   const pyShown = useRef('');
+  const pySeed = useRef('');
   const outRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const isWebPython = STACKS[project.stack].kind === 'python-web';
@@ -195,7 +196,7 @@ function ConsoleRunner({ lang }: { lang: 'js' | 'py' }) {
     setRunning(true);
     setWaiting(false);
     const r = runPythonOnce({
-      files: project.files, entry, inputs, timeoutMs,
+      files: project.files, entry, inputs, seed: pySeed.current, timeoutMs,
       onEvent: (e) => { if (e.type === 'status') setStatus(e.text); },
     });
     pyStop.current = r.stop;
@@ -224,6 +225,8 @@ function ConsoleRunner({ lang }: { lang: 'js' | 'py' }) {
     if (lang === 'py') {
       pyInputs.current = [];
       pyShown.current = '';
+      // A fresh random seed per run keeps replays consistent (games that use random stay the same while you type).
+      pySeed.current = String(Math.floor(Math.random() * 1e9));
       runPy([]);
       return;
     }

@@ -1,0 +1,21 @@
+    <section class="panel">
+      <div class="out">
+        <output id="pw" class="pw" aria-live="polite"></output>
+        <button class="icon-btn" type="button" id="copy" aria-label="Copy password">⧉</button>
+        <button class="icon-btn" type="button" id="regen" aria-label="New password">↻</button>
+      </div>
+      <div class="strength"><div id="meter"></div></div>
+      <p class="muted small" id="strength-text"></p>
+    </section>
+    <section class="panel opts">
+      <label>Length: <b id="len-text">16</b><input id="len" type="range" min="6" max="48" value="16"></label>
+      <label class="check"><input type="checkbox" id="upper" checked> Uppercase (A–Z)</label>
+      <label class="check"><input type="checkbox" id="lower" checked> Lowercase (a–z)</label>
+      <label class="check"><input type="checkbox" id="digits" checked> Numbers (0–9)</label>
+      <label class="check"><input type="checkbox" id="symbols" checked> Symbols (!@#…)</label>
+      <label class="check"><input type="checkbox" id="similar"> Avoid look-alikes (0/O, 1/l/I)</label>
+    </section>
+    <section class="panel">
+      <div class="row spread"><strong>Recent (only on this device)</strong><button class="btn ghost" type="button" id="clear">Clear</button></div>
+      <ul class="recent" id="recent"></ul>
+    </section>

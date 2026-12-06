@@ -209,6 +209,8 @@ onmessage = async function(e){
       py.FS.writeFile(full, d.files[f]);
     });
     py.globals.set('__fg_entry', d.entry);
+    py.globals.set('__fg_seed', String(d.seed || ''));
+    py.runPython("import os\\nif __fg_seed:\\n    os.environ['SKETCHFLOW_SEED'] = __fg_seed\\nelse:\\n    os.environ.pop('SKETCHFLOW_SEED', None)");
     var code = 0;
     try {
       py.runPython("import os, sys, runpy\\nos.chdir('" + root + "')\\nsys.path.insert(0, '" + root + "')\\nfor m in [k for k in list(sys.modules) if getattr(sys.modules[k], '__file__', '') and str(getattr(sys.modules[k], '__file__', '')).startswith('" + root + "')]:\\n    del sys.modules[m]\\ntry:\\n    runpy.run_path(__fg_entry, run_name='__main__')\\nexcept SystemExit as _e:\\n    if _e.code not in (None, 0):\\n        raise");
@@ -233,7 +235,7 @@ export interface PyRunResult { code: number; reason: string; stdout: string; std
 
 /** Runs a Python program once with the given stdin lines. A fresh worker is used per run so a
  * timed-out or crashed run cannot affect the next one; the runtime files are cached by the browser. */
-export function runPythonOnce(opts: { files: Record<string, string>; entry: string; inputs: string[]; timeoutMs: number; onEvent?: (e: RunEvent) => void }): { stop(): void; result: Promise<PyRunResult> } {
+export function runPythonOnce(opts: { files: Record<string, string>; entry: string; inputs: string[]; seed?: string; timeoutMs: number; onEvent?: (e: RunEvent) => void }): { stop(): void; result: Promise<PyRunResult> } {
   let stdout = '';
   let stderr = '';
   let files: Record<string, string> = {};
@@ -246,7 +248,7 @@ export function runPythonOnce(opts: { files: Record<string, string>; entry: stri
     else if (e.type === 'files') files = e.files;
     else if (e.type === 'exit') reason = e.reason ?? 'done';
     opts.onEvent?.(e);
-  }, () => {}, (w) => w.postMessage({ type: 'run', base: PYODIDE_URL, files: pyFiles, entry: opts.entry, inputs: opts.inputs }), 120_000);
+  }, () => {}, (w) => w.postMessage({ type: 'run', base: PYODIDE_URL, files: pyFiles, entry: opts.entry, inputs: opts.inputs, seed: opts.seed }), 120_000);
   const result = handle.done.then((code) => ({ code, reason, stdout, stderr, files }));
   return { stop: () => handle.stop(), result };
 }

@@ -1,0 +1,23 @@
+.q-title { margin: 0 0 6px; font-size: 1.35rem; }
+.timer-opt { display: flex; font-weight: 500; margin: 16px 0; grid-template-columns: none; }
+.timer-opt input { width: 20px; height: 20px; accent-color: var(--accent); }
+.best { text-align: center; margin: 12px 0 0; font-size: 0.88rem; }
+.progress { height: 6px; border-radius: 999px; background: var(--bg); overflow: hidden; margin: 14px 0; }
+.progress div { height: 100%; width: 0; background: var(--accent); transition: width 0.35s; }
+.question { font-size: 1.25rem; line-height: 1.35; margin: 6px 0 16px; }
+.answers { display: grid; gap: 10px; }
+.answer { text-align: left; padding: 14px 16px; border-radius: 14px; border: 1px solid var(--border); background: var(--bg); color: var(--fg); font: inherit; font-weight: 550; cursor: pointer; transition: border-color 0.2s, background 0.2s, transform 0.12s; display: flex; gap: 12px; align-items: center; }
+.answer b { width: 28px; height: 28px; border-radius: 9px; display: inline-flex; align-items: center; justify-content: center; background: var(--card); border: 1px solid var(--border); font-size: 0.85rem; flex-shrink: 0; }
+.answer:hover:not(:disabled) { border-color: var(--accent); }
+.answer:active:not(:disabled) { transform: scale(0.98); }
+.answer.right { border-color: var(--good); background: color-mix(in srgb, var(--good) 14%, var(--bg)); }
+.answer.wrong { border-color: var(--bad); background: color-mix(in srgb, var(--bad) 12%, var(--bg)); animation: shake 0.3s; }
+.answer:disabled { cursor: default; }
+.explain { min-height: 1.4em; margin: 14px 0; color: var(--muted); }
+.result { display: flex; gap: 18px; align-items: center; margin-bottom: 18px; }
+.result h2 { margin: 0 0 4px; }
+.ring { --p: 0; width: 96px; height: 96px; border-radius: 50%; flex-shrink: 0; display: grid; place-items: center; background: conic-gradient(var(--accent) calc(var(--p) * 1%), var(--bg) 0); }
+.ring span { width: 76px; height: 76px; border-radius: 50%; background: var(--card); display: grid; place-items: center; font-weight: 800; font-size: 1.2rem; }
+.review { margin: 16px 0 0; padding-left: 20px; display: grid; gap: 10px; }
+.review li small { display: block; color: var(--muted); }
+.review .ok { color: var(--good); } .review .no { color: var(--bad); }

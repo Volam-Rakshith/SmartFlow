@@ -1,0 +1,25 @@
+    <section class="panel">
+      <div class="seg" role="group" aria-label="Units">
+        <button type="button" data-units="metric">Metric (cm, kg)</button>
+        <button type="button" data-units="imperial">Imperial (ft, lb)</button>
+      </div>
+      <form id="form" class="form" autocomplete="off">
+        <div id="metric" class="two">
+          <label>Height (cm)<input id="cm" type="number" inputmode="decimal" min="50" max="260" placeholder="170"></label>
+          <label>Weight (kg)<input id="kg" type="number" inputmode="decimal" min="10" max="400" placeholder="65"></label>
+        </div>
+        <div id="imperial" class="three" hidden>
+          <label>Feet<input id="ft" type="number" inputmode="numeric" min="1" max="8" placeholder="5"></label>
+          <label>Inches<input id="in" type="number" inputmode="decimal" min="0" max="11.9" placeholder="7"></label>
+          <label>Pounds<input id="lb" type="number" inputmode="decimal" min="20" max="900" placeholder="145"></label>
+        </div>
+        <button class="btn block" type="submit">Calculate BMI</button>
+      </form>
+    </section>
+    <section class="panel" id="result" hidden>
+      <div class="row spread"><div><span class="muted">Your BMI</span><div class="big" id="bmi">0</div></div><span class="badge" id="cat"></span></div>
+      <div class="scale" aria-hidden="true"><span></span><span></span><span></span><span></span><i id="marker"></i></div>
+      <div class="legend"><span>Under 18.5</span><span>18.5–24.9</span><span>25–29.9</span><span>30+</span></div>
+      <p id="advice"></p>
+      <p class="muted small">BMI is a rough guide for adults and doesn't account for muscle, age or body shape. Talk to a doctor for health advice.</p>
+    </section>

@@ -5,8 +5,7 @@ import { Handle, Position, useUpdateNodeInternals } from '@xyflow/react';
 import type { Node, NodeProps } from '@xyflow/react';
 import {
   AppWindow, ArrowUp, ExternalLink, FileText, Globe, Home, LayoutList, ListChecks, Mail, MessageSquare, Moon, Phone, Plus,
-  Image as ImageIcon, HelpCircle, BadgeDollarSign, BarChart3, Contact, MousePointerClick, Type, Grid2x2,
-} from 'lucide-react';
+  Image as ImageIcon, HelpCircle, BadgeDollarSign, BarChart3, Contact, MousePointerClick, Type, Grid2x2, Sparkles, History } from 'lucide-react';
 import type { SiteButton, SitePage, SectionType } from '../../engine/site/model';
 import { SECTION_INFO } from '../../engine/site/model';
 import { PAGE_W } from '../../engine/site/graph';
@@ -14,14 +13,14 @@ import { cx } from '../../lib/utils';
 
 export const SECTION_ICON: Record<SectionType, typeof Type> = {
   hero: AppWindow, text: Type, cards: Grid2x2, list: ListChecks, form: LayoutList, gallery: ImageIcon, contact: Contact,
-  faq: HelpCircle, pricing: BadgeDollarSign, stats: BarChart3, buttons: MousePointerClick,
+  faq: HelpCircle, pricing: BadgeDollarSign, stats: BarChart3, buttons: MousePointerClick, skills: Sparkles, timeline: History,
 };
 
 export const ACTION_ICON = { url: ExternalLink, email: Mail, phone: Phone, message: MessageSquare, theme: Moon, top: ArrowUp, page: FileText };
 
 export type PageNodeData = { page: SitePage; home: boolean; onAdd?: (pageId: string) => void };
 export type ActionNodeData = { button: SiteButton; text: string };
-export type StartNodeData = { name: string };
+export type StartNodeData = { name: string; menu?: boolean };
 export type PageNodeType = Node<PageNodeData, 'page'>;
 export type ActionNodeType = Node<ActionNodeData, 'action'>;
 export type StartNodeType = Node<StartNodeData, 'start'>;
@@ -41,9 +40,10 @@ export function actionText(b: SiteButton): string {
 
 export function StartNode({ data }: NodeProps<StartNodeType>) {
   return (
-    <div className="flex items-center gap-1.5 rounded-full bg-neutral-900 px-4 py-2 text-[12px] font-semibold text-white shadow-md dark:bg-white dark:text-black" title="Drag from the dot to a page to make it the first page">
+    <div className="relative flex items-center gap-1.5 rounded-full bg-neutral-900 px-4 py-2 text-[12px] font-semibold text-white shadow-md dark:bg-white dark:text-black" title="Drag from the dot to a page to make it the first page">
       <Globe className="h-3.5 w-3.5" /> Visitor opens {data.name}
       <Handle type="source" position={Position.Bottom} id="start" />
+      {data.menu && <span className="pointer-events-none absolute bottom-full left-1/2 mb-1 -translate-x-1/2 whitespace-nowrap text-[10px] font-normal text-neutral-500">Every page is also in the site menu</span>}
     </div>
   );
 }

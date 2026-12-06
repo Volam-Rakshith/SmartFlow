@@ -12,7 +12,7 @@ export type BtnAction =
 
 export interface SiteButton { id: string; label: string; action: BtnAction; variant: 'primary' | 'secondary' }
 
-export type SectionType = 'hero' | 'text' | 'cards' | 'list' | 'form' | 'gallery' | 'contact' | 'faq' | 'pricing' | 'stats' | 'buttons';
+export type SectionType = 'hero' | 'text' | 'cards' | 'list' | 'form' | 'gallery' | 'contact' | 'faq' | 'pricing' | 'stats' | 'buttons' | 'skills' | 'timeline';
 export type FieldType = 'text' | 'email' | 'number' | 'date' | 'tel' | 'textarea' | 'password' | 'checkbox';
 
 export interface SiteField { label: string; type: FieldType; required: boolean }
@@ -48,7 +48,7 @@ export interface SiteStyle {
   themeToggle: boolean;
 }
 
-export interface SitePlan { version: 1; kind: 'website' | 'app'; name: string; tagline: string; style: SiteStyle; pages: SitePage[] }
+export interface SitePlan { version: 1; kind: 'website' | 'app'; name: string; tagline: string; style: SiteStyle; pages: SitePage[]; /** The description it was planned from (pages added later use it too). */ idea?: string }
 
 export const SECTION_INFO: Record<SectionType, { title: string; hint: string }> = {
   hero: { title: 'Banner', hint: 'Big heading, short text and main buttons' },
@@ -62,6 +62,8 @@ export const SECTION_INFO: Record<SectionType, { title: string; hint: string }> 
   pricing: { title: 'Pricing', hint: 'Plans with prices and features' },
   stats: { title: 'Numbers', hint: 'Key figures' },
   buttons: { title: 'Buttons', hint: 'A row of buttons' },
+  skills: { title: 'Skills', hint: 'Skill chips grouped by area (e.g. Building, Learning)' },
+  timeline: { title: 'Timeline', hint: 'Milestones in order — education, work, achievements' },
 };
 
 export const ACCENTS: Array<{ name: string; value: string }> = [
@@ -149,5 +151,6 @@ export function coerceSitePlan(raw: unknown): SitePlan | undefined {
       themeToggle: st.themeToggle !== false,
     },
     pages,
+    ...(typeof r.idea === 'string' && r.idea.trim() ? { idea: r.idea.slice(0, 8000) } : {}),
   };
 }

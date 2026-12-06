@@ -70,6 +70,13 @@ function sectionHtml(s: Section, slugs: Map<string, string>): string {
       const item = esc(s.itemName || 'Item');
       return `<section class="section">\n${h2}${s.text ? `<p class="muted">${esc(s.text)}</p>` : ''}\n<div class="managed-list" data-list="${k}">\n<form class="list-form" novalidate>\n${s.fields.map((f, i) => inputHtml(f, names[i], k)).join('\n')}\n<div class="btns"><button class="btn primary" type="submit" data-submit>Add ${item.toLowerCase()}</button><button class="btn secondary" type="button" data-cancel hidden>Cancel</button></div>\n</form>\n<div class="list-tools"><input type="search" placeholder="Search ${item.toLowerCase()}s…" aria-label="Search" data-search><span class="muted" data-count></span></div>\n<div class="rows" data-rows></div>\n</div>\n</section>`;
     }
+    case 'skills': {
+      const groups = new Map<string, typeof s.items>();
+      for (const it of s.items) { const g = it.extra.trim(); groups.set(g, [...(groups.get(g) ?? []), it]); }
+      return `<section class="section">\n${h2}${s.text ? `<p class="muted">${esc(s.text)}</p>` : ''}\n<div class="skill-groups">\n${[...groups].map(([g, items]) => `<div class="skill-group">${g ? `<h3>${esc(g)}</h3>` : ''}<ul class="chips">${items.map((it) => `<li class="chip"${it.text ? ` title="${esc(it.text)}"` : ''}>${esc(it.title)}</li>`).join('')}</ul></div>`).join('\n')}\n</div>\n</section>`;
+    }
+    case 'timeline':
+      return `<section class="section">\n${h2}\n<ol class="timeline">\n${s.items.map((it) => `<li>${it.extra ? `<span class="when">${esc(it.extra)}</span>` : ''}<h3>${esc(it.title)}</h3>${it.text ? `<p class="muted">${esc(it.text)}</p>` : ''}</li>`).join('\n')}\n</ol>\n</section>`;
     case 'buttons':
     default:
       return `<section class="section">\n${h2}\n${btnRow(s, slugs)}\n</section>`;
@@ -336,7 +343,7 @@ ${pages}
 ${footer}
 ${nav.after}
 </div>${isSide ? '' : ''}
-<script type="module" src="app.js"></script>
+<script src="app.js" defer></script>
 </body>
 </html>
 `;

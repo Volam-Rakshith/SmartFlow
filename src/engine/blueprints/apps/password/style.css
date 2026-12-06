@@ -1,0 +1,12 @@
+.out { display: flex; gap: 8px; align-items: center; }
+.pw { flex: 1; min-width: 0; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 1.25rem; font-weight: 650; padding: 14px; border-radius: 14px; background: var(--bg); border: 1px solid var(--border); word-break: break-all; }
+.strength { height: 8px; border-radius: 999px; background: var(--bg); margin: 14px 0 6px; overflow: hidden; }
+.strength div { height: 100%; width: 0; transition: width 0.3s, background 0.3s; border-radius: 999px; }
+.small { font-size: 0.86rem; margin: 0; }
+.opts { display: grid; gap: 12px; }
+.check { display: flex; align-items: center; gap: 10px; font-weight: 500; }
+.check input { width: 20px; height: 20px; accent-color: var(--accent); }
+input[type="range"] { padding: 0; accent-color: var(--accent); background: none; border: 0; }
+.recent { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 6px; }
+.recent li { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.85rem; padding: 8px 10px; border-radius: 10px; background: var(--bg); cursor: pointer; word-break: break-all; }
+.recent:empty::after { content: 'Copied passwords appear here.'; color: var(--muted); font-family: inherit; font-size: 0.9rem; }

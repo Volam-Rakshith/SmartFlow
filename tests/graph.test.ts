@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   STARTERS, actionButton, addButton, addPage, addSection, allButtons, deletePage, findButton, hasLayout, layoutPlan, linkPages,
-  movePage, planFromStarter, removeButton, setHomePage, updateButton,
+  movePage, planFromStarter, removeButton, setHomePage, updateButton, fillLayout, pageHeight, PAGE_W,
 } from '../src/engine/site/graph';
+import { newButton } from '../src/engine/site/model';
 import { coerceSitePlan } from '../src/engine/site/model';
 import { generateSite, validateSitePlan as allIssues } from '../src/engine/site/generate';
 const validateSitePlan = (p: Parameters<typeof allIssues>[0]) => allIssues(p).filter((i) => i.severity === 'error');
@@ -94,5 +95,30 @@ describe('site flowchart editing (graph.ts)', () => {
     for (const p of plan.pages.slice(1)) expect(p.y!).toBeGreaterThan(home.y!);
     const spots = new Set(plan.pages.map((p) => `${p.x},${p.y}`));
     expect(spots.size).toBe(plan.pages.length);
+  });
+
+  it('tidy layout never overlaps boxes, even very tall pages', () => {
+    let plan = planFromStarter(STARTERS.find((s) => s.id === 'shop')!);
+    for (let i = 0; i < 7; i++) plan = addButton(plan, plan.pages[0].id, newButton(`Extra ${i}`, { type: 'top' }));
+    for (const t of ['faq', 'pricing', 'gallery', 'stats'] as const) plan = addSection(plan, plan.pages[0].id, t);
+    plan = layoutPlan(plan);
+    const box = (p: (typeof plan.pages)[number]) => ({ x1: p.x!, x2: p.x! + PAGE_W, y1: p.y!, y2: p.y! + pageHeight(p) });
+    for (const a of plan.pages) for (const b of plan.pages) {
+      if (a.id === b.id) continue;
+      const A = box(a), B = box(b);
+      expect(A.x1 < B.x2 && B.x1 < A.x2 && A.y1 < B.y2 && B.y1 < A.y2).toBe(false);
+    }
+  });
+
+  it('pages added from the page list get a spot without moving the arranged pages', () => {
+    let plan = planFromStarter(STARTERS.find((s) => s.id === 'business')!);
+    plan = movePage(plan, plan.pages[1].id, 900, 40);
+    const before = plan.pages.map((p) => [p.id, p.x, p.y]);
+    plan = { ...plan, pages: [...plan.pages, { id: 'p_new', name: 'Blog', sections: [] }] };
+    const filled = fillLayout(plan);
+    expect(hasLayout(filled)).toBe(true);
+    expect(filled.pages.slice(0, -1).map((p) => [p.id, p.x, p.y])).toEqual(before);
+    const added = filled.pages[filled.pages.length - 1];
+    for (const p of filled.pages.slice(0, -1)) expect(added.y!).toBeGreaterThan(p.y! + pageHeight(p));
   });
 });

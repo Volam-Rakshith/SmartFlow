@@ -6,9 +6,14 @@ import type { GuideContext } from '../ai/assistant';
 import { HELP_PROMPTS, HELP_TOPICS } from '../ai/guide';
 import { BRAND } from '../config/branding';
 import { analyse } from '../engine/requirements';
-import { wantsSiteOrApp } from '../engine/site/suggest';
+import { isBusinessWebsite, wantsSiteOrApp } from '../engine/site/suggest';
+import { isPersonalSite } from '../engine/site/profile';
+import { understand } from '../engine/site/understand';
+import { SitePlanCard } from '../components/site/SitePlanCard';
 import { AiModelPanel } from '../components/AiModelPanel';
 import { PlanEditor } from '../components/PlanEditor';
+import { AppPlan } from '../components/AppPlan';
+import { appForIdea } from '../engine/blueprints';
 import { Markdownish } from '../components/Markdownish';
 import { Button, Card, Input, Modal, Textarea } from '../components/ui';
 import type { ChatMessage } from '../lib/types';
@@ -19,13 +24,14 @@ import { deleteChat, listChats, loadChat, renameChat, saveChat, sessionChatId, s
 import type { ChatSummary } from '../lib/chats';
 import { createFlowFromChat } from '../lib/chatFlow';
 import { navigate } from '../lib/router';
+import { openSiteBuilder } from '../lib/ideaHandoff';
 import { useApp } from '../store/app';
 
 const EXAMPLES = [
   'A website for my bakery with a menu, gallery and contact form.',
-  'An app to track my monthly expenses and income.',
+  'Make a tic-tac-toe game I can play against the computer.',
+  'Make me a portfolio website about me.',
   'A program that asks for exam marks, calculates the average and says pass or fail.',
-  'Help me plan a student management system with attendance and marks.',
 ];
 
 export default function Assistant() {
@@ -81,6 +87,32 @@ export default function Assistant() {
     setMessages(history);
     setBusy(true);
     try {
+      // A named game or tool ("tic tac toe", "expense tracker") is answered straight away with the
+      // complete built-in app — playable in the chat. Questions about it still go to the guide / model.
+      const asksHow = /^(?:how|what|why|when|where|who|which|explain|tell\s+me|is|does|do)\b/i.test(text);
+      const app = asksHow ? null : appForIdea(text);
+      if (app) {
+        track('feature', `assistant.app.${app.blueprint.id}`);
+        const b = app.blueprint;
+        const content = `**${b.title}** — I can build the complete ${b.kind} for you right now. ${b.summary}\n\nIt comes with: ${b.features.slice(0, 4).join(', ').toLowerCase()}. Try it in the live preview below, change the name, colour or options, then press **Create ${b.title}**. A flowchart of how it works is included.`;
+        setMessages((m) => [...m, { id: uid('m'), role: 'assistant', content, at: Date.now(), source: 'rules', appIdea: text.slice(0, 2000) }]);
+        return;
+      }
+      // A website (portfolio, bakery, gym …) is drafted straight away with a live preview. A reply right
+      // after such a draft that isn't a question or a new request adds details to it ("I'm Priya, …").
+      const prevSite = [...messages].reverse().find((m) => m.role === 'assistant')?.siteIdea;
+      const newRequest = /\b(?:make|create|build|design|generate)\b/i.test(text) && wantsSiteOrApp(text);
+      const siteIdea = !asksHow && (isPersonalSite(text) || isBusinessWebsite(text)) && wantsSiteOrApp(text) ? text
+        : prevSite && !asksHow && !newRequest && !/\?\s*$/.test(text) ? `${prevSite}\n\n${text}` : '';
+      if (siteIdea) {
+        const u = understand(siteIdea);
+        track('feature', 'assistant.site');
+        const facts = u?.facts.length ? `\n\nWhat I picked up: ${u.facts.slice(0, 6).join(' · ')}.` : '';
+        const ask = u?.ask ? `\n\n${u.ask.question}` : '';
+        const content = `Here's a first draft of your **${(u?.label ?? 'website').toLowerCase()}** “${u?.name ?? 'My Site'}” with ${u?.pages.length ?? 0} pages: ${u?.pages.join(', ') ?? ''}.${facts}${ask}\n\nTry it in the live preview below. Open it as a flowchart to change any page, section or button.`;
+        setMessages((m) => [...m, { id: uid('m'), role: 'assistant', content, at: Date.now(), source: 'rules', siteIdea: siteIdea.slice(0, 8000) }]);
+        return;
+      }
       if (isModelReady()) {
         track('feature', 'assistant.ai');
         const analysis = analyse(userText(history));
@@ -133,6 +165,8 @@ export default function Assistant() {
   };
 
   const lastCardId = [...messages].reverse().find((m) => m.card)?.id;
+  const lastAppId = [...messages].reverse().find((m) => m.appIdea)?.id;
+  const lastSiteId = [...messages].reverse().find((m) => m.siteIdea)?.id;
   const lastAssistantId = [...messages].reverse().find((m) => m.role === 'assistant')?.id;
   const ideaText = userText(messages);
   const isSite = ideaText ? wantsSiteOrApp(ideaText) : false;
@@ -175,7 +209,7 @@ export default function Assistant() {
               <div className={cx('mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full', m.role === 'user' ? 'bg-accent-600 text-on-accent' : 'bg-neutral-100 text-neutral-600 dark:bg-neutral-800 dark:text-neutral-300')}>
                 {m.role === 'user' ? <User className="h-3.5 w-3.5" /> : <Bot className="h-3.5 w-3.5" />}
               </div>
-              <div className={cx('min-w-0 max-w-[85%] space-y-2', m.role === 'user' && 'items-end')}>
+              <div className={cx('min-w-0 space-y-2', m.appIdea && m.id === lastAppId ? 'w-full' : 'max-w-[85%]', m.role === 'user' && 'items-end')}>
                 <div className={cx('rounded-xl px-3 py-2 text-[14px]', m.role === 'user' ? 'bg-accent-600 text-on-accent' : m.error ? 'border border-red-200 bg-red-50 text-red-900 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200' : 'bg-neutral-100 dark:bg-neutral-800')}>
                   {m.content ? <Markdownish text={m.content} /> : <span className="inline-flex gap-1" aria-label="Thinking"><span className="typing-dot">●</span><span className="typing-dot [animation-delay:.2s]">●</span><span className="typing-dot [animation-delay:.4s]">●</span></span>}
                 </div>
@@ -189,12 +223,17 @@ export default function Assistant() {
                     {m.links.map((l) => <Button key={l.path} size="sm" icon={<ArrowRight className="h-4 w-4" />} onClick={() => navigate(l.path)}>{l.label}</Button>)}
                   </div>
                 )}
-                {m.role === 'assistant' && m.id === lastAssistantId && !busy && m.content && !m.links && ideaText.trim() && (
+                {m.role === 'assistant' && m.id === lastAssistantId && !busy && m.content && !m.links && !m.appIdea && !m.siteIdea && ideaText.trim() && (
                   <div className="flex flex-wrap gap-1.5">
-                    {isSite && <Button size="sm" variant="primary" icon={<LayoutTemplate className="h-4 w-4" />} onClick={() => navigate(`/site?new=1&idea=${encodeURIComponent(ideaText.slice(0, 600))}`)}>Build it as a flowchart</Button>}
+                    {isSite && <Button size="sm" variant="primary" icon={<LayoutTemplate className="h-4 w-4" />} onClick={() => openSiteBuilder(ideaText)}>Build it as a flowchart</Button>}
                     <Button size="sm" variant={isSite ? 'secondary' : 'primary'} icon={<Workflow className="h-4 w-4" />} loading={!!flowBusy} onClick={() => void makeFlow()}>{flowBusy ?? 'Make a flowchart'}</Button>
                   </div>
                 )}
+                {m.appIdea && m.id === lastAppId && (() => {
+                  const match = appForIdea(m.appIdea);
+                  return match ? <Card className="p-4"><AppPlan key={m.id} match={match} sourceText={m.appIdea} compact /></Card> : null;
+                })()}
+                {m.siteIdea && m.id === lastSiteId && <Card className="p-3 sm:p-4"><SitePlanCard key={m.id} idea={m.siteIdea} compact /></Card>}
                 {m.card && m.id === lastCardId && (
                   <Card className="p-4">
                     <div className="mb-3 text-sm font-semibold">Project plan</div>

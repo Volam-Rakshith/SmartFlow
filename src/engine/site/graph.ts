@@ -8,6 +8,17 @@ import { attachButtons, ctxFor, defaultSections, makeSection, suggestButtons } f
 
 export const PAGE_W = 230;
 
+export const allButtons = (p: SitePage) => p.sections.flatMap((s) => s.buttons);
+
+/** Estimated on-screen height of a page box (matches SiteMapNodes): header, sections, buttons, footer. */
+export function pageHeight(p: SitePage): number {
+  const content = Math.max(1, p.sections.filter((s) => s.type !== 'buttons').length);
+  const buttons = allButtons(p).length;
+  return 40 + content * 18 + 16 + (buttons ? buttons * 28 + 16 : 0) + 32;
+}
+const overlaps = (pages: SitePage[], x: number, y: number, h: number, skip?: string) =>
+  pages.some((p) => p.id !== skip && typeof p.x === 'number' && typeof p.y === 'number' && x < p.x + PAGE_W + 30 && p.x < x + PAGE_W + 30 && y < p.y + pageHeight(p) + 40 && p.y < y + h + 40);
+
 /** Ready-made page names: picking one gives the page sensible sections without typing. */
 export const PAGE_PRESETS = ['Home', 'About', 'Services', 'Menu', 'Products', 'Projects', 'Gallery', 'Pricing', 'FAQ', 'Contact', 'Blog', 'Book now', 'Login', 'Dashboard', 'Tasks', 'Settings'];
 
@@ -27,10 +38,9 @@ export function planFromStarter(st: Starter, name = st.name): SitePlan {
   const ctx = ctxFor(`${st.idea} ${name}`, name);
   const pages: SitePage[] = st.pages.map((n) => ({ id: sid('p'), name: n, sections: defaultSections(n, ctx) }));
   const withButtons = pages.map((p) => attachButtons(p, suggestButtons(p, pages)));
-  return layoutPlan({ version: 1, kind: st.kind, name: name.slice(0, 80) || st.name, tagline: '', style: defaultStyle(st.kind), pages: withButtons });
+  return layoutPlan({ version: 1, kind: st.kind, name: name.slice(0, 80) || st.name, tagline: '', style: defaultStyle(st.kind), pages: withButtons, idea: st.idea });
 }
 
-export const allButtons = (p: SitePage) => p.sections.flatMap((s) => s.buttons);
 
 export function findButton(plan: SitePlan, buttonId: string): { page: SitePage; button: SiteButton } | undefined {
   for (const page of plan.pages) for (const s of page.sections) for (const b of s.buttons) if (b.id === buttonId) return { page, button: b };
@@ -90,15 +100,16 @@ export function actionButton(plan: SitePlan, type: Exclude<BtnAction['type'], 'p
 
 export function addPage(plan: SitePlan, name: string, near?: { x: number; y: number }, linkFrom?: string): { plan: SitePlan; pageId: string } {
   const clean = name.trim().slice(0, 40) || 'New page';
-  const ctx = ctxFor(`${plan.kind} ${plan.name}`, plan.name);
+  const ctx = ctxFor(plan.idea ?? `${plan.kind} ${plan.name}`, plan.name);
   const used = new Set(plan.pages.map((p) => p.name.toLowerCase()));
   let finalName = clean; let i = 2;
   while (used.has(finalName.toLowerCase())) finalName = `${clean} ${i++}`;
   const maxX = Math.max(0, ...plan.pages.map((p) => p.x ?? 0));
   const pos = near ? { x: near.x + PAGE_W + 70, y: near.y } : { x: plan.pages.length ? maxX + PAGE_W + 70 : 0, y: 0 };
-  // Avoid landing exactly on another page.
-  while (plan.pages.some((p) => Math.abs((p.x ?? 0) - pos.x) < 40 && Math.abs((p.y ?? 0) - pos.y) < 40)) pos.y += 260;
-  const page: SitePage = { id: sid('p'), name: finalName, sections: defaultSections(finalName, ctx), ...pos };
+  const fresh: SitePage = { id: sid('p'), name: finalName, sections: defaultSections(finalName, ctx) };
+  // Never land on top of another page box.
+  for (let n = 0; n < 60 && overlaps(plan.pages, pos.x, pos.y, pageHeight(fresh) + 60); n++) pos.y += 120;
+  const page: SitePage = { ...fresh, ...pos };
   let next: SitePlan = { ...plan, pages: [...plan.pages, page] };
   if (linkFrom) next = linkPages(next, linkFrom, page.id);
   return { plan: next, pageId: page.id };
@@ -122,7 +133,7 @@ export function setHomePage(plan: SitePlan, pageId: string): SitePlan {
 }
 
 export function addSection(plan: SitePlan, pageId: string, type: SectionType): SitePlan {
-  const ctx = ctxFor(`${plan.kind} ${plan.name}`, plan.name);
+  const ctx = ctxFor(plan.idea ?? `${plan.kind} ${plan.name}`, plan.name);
   return { ...plan, pages: plan.pages.map((p) => {
     if (p.id !== pageId) return p;
     const s = type === 'buttons' ? newSection('buttons', { buttons: [] }) : makeSection(type, ctx, p.name);
@@ -156,8 +167,32 @@ export function layoutPlan(plan: SitePlan): SitePlan {
   const rows = new Map<number, SitePage[]>();
   for (const p of plan.pages) { const d = depth.get(p.id)!; rows.set(d, [...(rows.get(d) ?? []), p]); }
   const pos = new Map<string, { x: number; y: number }>();
-  for (const [d, list] of rows) list.forEach((p, i) => pos.set(p.id, { x: Math.round((i - (list.length - 1) / 2) * (PAGE_W + 60)), y: d * 320 }));
+  // Each row starts below the tallest box of the row above (plus room for the arrows).
+  let y = 0;
+  for (const d of [...rows.keys()].sort((a, b) => a - b)) {
+    const list = rows.get(d)!;
+    list.forEach((p, i) => pos.set(p.id, { x: Math.round((i - (list.length - 1) / 2) * (PAGE_W + 60)), y }));
+    y += Math.max(...list.map(pageHeight)) + 110;
+  }
   return { ...plan, pages: plan.pages.map((p) => ({ ...p, ...pos.get(p.id)! })) };
 }
 
 export const hasLayout = (plan: SitePlan) => plan.pages.every((p) => typeof p.x === 'number' && typeof p.y === 'number');
+
+/** Gives positions to pages that have none (e.g. added from the page list) without moving the others.
+ *  A plan with no positions at all gets the full tidy layout. */
+export function fillLayout(plan: SitePlan): SitePlan {
+  if (hasLayout(plan)) return plan;
+  if (!plan.pages.some((p) => typeof p.x === 'number' && typeof p.y === 'number')) return layoutPlan(plan);
+  const placed = plan.pages.filter((p) => typeof p.x === 'number' && typeof p.y === 'number');
+  const bottom = Math.max(...placed.map((p) => p.y! + pageHeight(p))) + 110;
+  const left = Math.min(...placed.map((p) => p.x!));
+  let x = left;
+  const pages = plan.pages.map((p) => {
+    if (typeof p.x === 'number' && typeof p.y === 'number') return p;
+    const at = { ...p, x, y: bottom };
+    x += PAGE_W + 60;
+    return at;
+  });
+  return { ...plan, pages };
+}

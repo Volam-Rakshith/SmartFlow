@@ -1,0 +1,26 @@
+    <section class="panel">
+      <form class="add" id="add" autocomplete="off">
+        <input id="text" placeholder="What needs doing?" aria-label="New task" maxlength="200" required>
+        <select id="priority" aria-label="Priority">
+          <option value="normal">Normal</option>
+          <option value="high">High</option>
+          <option value="low">Low</option>
+        </select>
+        <input id="due" type="date" aria-label="Due date">
+        <button class="btn" type="submit">Add</button>
+      </form>
+      <div class="row spread toolbar">
+        <div class="seg" role="group" aria-label="Show">
+          <button type="button" data-filter="all">All</button>
+          <button type="button" data-filter="active">To do</button>
+          <button type="button" data-filter="done">Done</button>
+        </div>
+        <input id="search" type="search" placeholder="Search" aria-label="Search tasks" class="search">
+      </div>
+      <div class="progress" aria-hidden="true"><div id="bar"></div></div>
+      <ul class="tasks" id="tasks" aria-label="Tasks"></ul>
+      <div class="row spread foot">
+        <span class="muted" id="count"></span>
+        <button class="btn ghost" type="button" id="clear">Clear done</button>
+      </div>
+    </section>

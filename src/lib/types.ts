@@ -1,3 +1,4 @@
+import type { AppChoice } from '../engine/blueprints';
 import type { Workflow } from '../engine/ir';
 import type { Requirements } from '../engine/requirements';
 import type { StackId } from '../engine/stacks';
@@ -21,6 +22,8 @@ export interface Project {
   lastRun?: RunRecord;
   /** Page-by-page website / app plan (Site Builder). When present, code is generated from it. */
   site?: SitePlan;
+  /** Built-in app (game / tool) this project was made from. When present, code is generated from it. */
+  app?: AppChoice;
 }
 
 export type ProjectMeta = Pick<Project, 'id' | 'name' | 'description' | 'stack' | 'createdAt' | 'updatedAt'> & { fileCount: number; nodeCount: number };
@@ -45,6 +48,10 @@ export interface ChatMessage {
   source?: 'ai' | 'rules';
   model?: string;
   card?: ChatCard;
+  /** Request text of a built-in app (game / tool) offered in this message. */
+  appIdea?: string;
+  /** A website idea answered with a live site preview (SitePlanCard). */
+  siteIdea?: string;
   /** In-app shortcuts shown under a help answer. */
   links?: Array<{ label: string; path: string }>;
   error?: boolean;

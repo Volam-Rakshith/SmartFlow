@@ -5,11 +5,11 @@ import { Code2, LayoutList, Palette, PlayCircle, RotateCcw, Workflow } from 'luc
 import { useApp } from '../store/app';
 import { navigate, useRoute } from '../lib/router';
 import type { SitePlan } from '../engine/site/model';
-import { analyse } from '../engine/requirements';
 import { validateSitePlan } from '../engine/site/generate';
 import { pageSlugs } from '../engine/site/model';
-import { layoutPlan, hasLayout } from '../engine/site/graph';
 import { generateForCurrent } from '../lib/actions';
+import { ideaFromQuery } from '../lib/ideaHandoff';
+import { createSiteProject } from '../lib/siteProject';
 import { SiteInterview } from '../components/site/SiteInterview';
 import { SiteStart } from '../components/site/SiteStart';
 import { SiteEditor, StyleEditor } from '../components/site/SiteEditor';
@@ -23,11 +23,10 @@ import type { StackId } from '../engine/stacks';
 export default function SiteBuilder() {
   const route = useRoute();
   const current = useApp((s) => s.current);
-  const createProject = useApp((s) => s.createProject);
   const updateProject = useApp((s) => s.updateProject);
   const toast = useApp((s) => s.toast);
   const forceNew = route.query.get('new') === '1';
-  const idea = route.query.get('idea') ?? '';
+  const idea = ideaFromQuery(route.query);
   const plan = !forceNew ? current?.site : undefined;
 
   const [pageIdx, setPageIdx] = useState(0);
@@ -45,13 +44,7 @@ export default function SiteBuilder() {
   }, [needsFlow, current?.site, updateProject]);
 
   const finish = async (p: SitePlan, sourceIdea: string) => {
-    const a = analyse(sourceIdea);
-    const stack: StackId = a.preferred === 'react-ts' ? 'react-ts' : a.preferred === 'react' ? 'react' : 'html';
-    const plan = hasLayout(p) ? p : layoutPlan(p);
-    await createProject({ name: plan.name, description: sourceIdea.slice(0, 500), stack, requirements: { appType: 'static-site', features: [], entities: [], summary: sourceIdea.slice(0, 500) }, site: plan });
-    // The site is built and checked as a flowchart first; code is generated when the user presses Generate.
-    updateProject({ workflow: siteToWorkflow(plan) });
-    track('feature', `site.start.${plan.kind}`);
+    await createSiteProject(p, sourceIdea, { open: false });
     setTab('flow'); setLeft('flow'); setInterview(false);
     navigate('/site', true);
   };

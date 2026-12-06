@@ -2,6 +2,17 @@
 
 This file separates what was actually verified from what was not. Last updated with build 0.1.0.
 
+## Round 6 (real prompt understanding, built-in apps, portfolio from bio) — headless Chromium via Playwright, 390 px phone viewport, production build
+
+- Assistant: “tic tac toe” → instant Tic-tac-toe plan with a “Create Tic-tac-toe” button. ✔
+- Assistant: the full portfolio bio from `student-management.sketchflow.json` → a “Portfolio website · Volam Rakshith” draft with the facts listed and a live preview showing “Hi, I'm Volam / Diploma Engineering student from Hyderabad · Creator of VR-Developments”, with no filler text. ✔
+- “Open as a flowchart & edit” → Website builder with 5 pages; its Preview tab shows the same site. ✔
+- New Project: typing “tic tac toe” shows the app plan without pressing anything (about 0.7 s after typing stops). Typing “A website for my bakery Sweet Crumbs in Hyderabad” shows a bakery draft with a live preview. ✔
+- Website builder start: “make me a portfolio website” asks “Tell me about yourself”. Typing a short bio updates the Understood panel live (name, role, skills, email), and “Draw it” builds the flowchart. ✔
+- Downloaded site opened from `file://`: it now renders (previously `app.js` was a module script, which browsers block on `file://`, leaving every page hidden). ✔
+- No console errors in any of the steps above.
+- The 5 uploaded projects re-run: tic tac toe → built-in app; age verification → 6-node flowchart; the misclassified “student management” bio → portfolio “Volam Rakshith” (Home/About/Projects/Skills/Contact); both portfolio prompts → portfolio with no filler.
+
 ## Round 4 (flowchart-to-code builder, calm game, motion, loading video) — headless Chromium via Playwright, 390 px
 
 - **Start:** Home → “Website or app” → starter picker (6 starters with mini flowcharts) → Restaurant / café → the builder opens on the **Flowchart** tab with 4 page boxes. After the fit-on-load fix the whole chart (start pill, Home, Menu, Book now) fits the phone screen.
@@ -10,8 +21,14 @@ This file separates what was actually verified from what was not. Last updated w
 - **Preview** tab showed the working site; **Generate code** generated the project. `#/flow` for a site project shows the same flowchart builder.
 - **Calm Bubbles** (rendered on a scratch page): “Relax while you wait” opens it. Bubbles drift up; 5 taps → “5 popped”, saved in localStorage. No timer, score target or game over.
 - **Loading video:** a build with a placeholder `public/brand/loading.mp4` put a muted, looping `<video>` into the splash. A build without it keeps the logo. The real video has **not** been seen yet (not received), so its centring values are still at the default (middle).
-- `tsc`, `eslint src`, 90 Vitest tests (89 passed, 1 skipped) and `vite build` passed. No page or console errors during the run.
+- `tsc`, `eslint src`, 92 Vitest tests (91 passed, 1 skipped) and `vite build` passed. No page or console errors during the run.
 - **Not tested here:** dragging on a real touch screen (the test used mouse events at phone size), and the reduced-motion setting on a device.
+- **Issue check after Round 4:**
+  - On screen, Tidy left no overlapping page boxes (also unit-tested with a very tall page).
+  - A page added from **Page list** kept every existing page where it was.
+  - Arrows now route from each button around the boxes.
+  - A note under the start box says every page is also in the site menu.
+  - The Windows app's `app://` server now sends `video/mp4` and answers byte-range requests (200 / 206 / 416, checked in Node with Electron mocked). It hasn't been run in the real EXE.
 
 ## Round 3 (site flowchart, React + TypeScript, app guide, mobile bar) — headless Chromium via Playwright, 390 px
 
@@ -39,7 +56,9 @@ This file separates what was actually verified from what was not. Last updated w
 - "Make a calculator" → built-in Calculator flowchart (22 nodes, valid), no warning banner.
 - "make a bmi calculator" → Run in Preview (Python via Pyodide): input 70 and 1.75 printed "Your BMI is 22.9" and "Category: Normal weight".
 
-## Automated (`npm test`, Vitest — 90 tests: 89 passing, 1 Django test skipped when Django isn't installed)
+## Automated (`npm test`, Vitest — 147 tests: 146 passing, 1 Django test skipped when Django isn't installed)
+
+- **Built-in apps (41)** and **prompt understanding (14)** — see README › Tests.
 
 - **Site builder (12):** page/section/button/style parsing from free-text answers, real button actions (page, email, call, link, theme, message), every generated page and nav link, HTML-escaping, `app.js` parses, managed lists for app pages, every React file parses, broken buttons/empty forms block generation, untrusted plans are sanitised.
 - **Assistant (6):** code is removed from model replies (fenced and unfenced), the system prompt forbids code and points to “Make a flowchart” / “Plan pages”, chat titles, comma-separated steps become separate flowchart steps.

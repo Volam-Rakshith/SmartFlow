@@ -10,7 +10,7 @@ import { FilePlus2, Home, LayoutGrid, Lightbulb, Maximize, MousePointerClick, Pl
 import type { SitePlan, SectionType } from '../../engine/site/model';
 import { SECTION_INFO } from '../../engine/site/model';
 import {
-  ACTION_KINDS, PAGE_PRESETS, PAGE_W, actionButton, addButton, addPage, addSection, deletePage, findButton, hasLayout, layoutPlan,
+  ACTION_KINDS, PAGE_PRESETS, PAGE_W, actionButton, addButton, addPage, addSection, deletePage, fillLayout, findButton, hasLayout, layoutPlan,
   linkPages, movePage, removeButton, setHomePage, updateButton,
 } from '../../engine/site/graph';
 import { ACTION_ICON, SECTION_ICON, actionText, siteNodeTypes } from './SiteMapNodes';
@@ -29,7 +29,7 @@ function buildGraph(plan: SitePlan, sel: Sel, actionPos: Record<string, { x: num
   const edges: Edge[] = [];
   const home = plan.pages[0];
   if (home) {
-    nodes.push({ id: 'start', type: 'start', position: actionPos.start ?? { x: (home.x ?? 0) + PAGE_W / 2 - 95, y: (home.y ?? 0) - 90 }, data: { name: plan.name }, deletable: false, selectable: false });
+    nodes.push({ id: 'start', type: 'start', position: actionPos.start ?? { x: (home.x ?? 0) + PAGE_W / 2 - 95, y: (home.y ?? 0) - 90 }, data: { name: plan.name, menu: plan.pages.length > 1 }, deletable: false, selectable: false });
     edges.push({ id: 'e:start', source: 'start', sourceHandle: 'start', target: home.id, deletable: false, selectable: false, markerEnd: { type: MarkerType.ArrowClosed }, style: { strokeWidth: 1.5 } });
   }
   for (const p of plan.pages) {
@@ -40,12 +40,12 @@ function buildGraph(plan: SitePlan, sel: Sel, actionPos: Record<string, { x: num
       const selected = sel?.kind === 'button' && sel.id === b.id;
       if (b.action.type === 'page') {
         if (!plan.pages.some((x) => x.id === (b.action as { pageId: string }).pageId)) return;
-        edges.push({ id: `e:${b.id}`, source: p.id, sourceHandle: b.id, target: b.action.pageId, label: b.label, selected, markerEnd: { type: MarkerType.ArrowClosed }, style: { strokeWidth: selected ? 2.5 : 1.5 }, labelBgPadding: [6, 3], labelBgBorderRadius: 6, className: 'sf-edge' });
+        edges.push({ id: `e:${b.id}`, type: 'smoothstep', source: p.id, sourceHandle: b.id, target: b.action.pageId, label: b.label, selected, markerEnd: { type: MarkerType.ArrowClosed }, style: { strokeWidth: selected ? 2.5 : 1.5 }, labelBgPadding: [6, 3], labelBgBorderRadius: 6, className: 'sf-edge' });
       } else {
         const aid = `a:${b.id}`;
         const idx = buttons.findIndex((x) => x.id === b.id);
         nodes.push({ id: aid, type: 'action', position: actionPos[aid] ?? { x: (p.x ?? 0) + PAGE_W + 50, y: (p.y ?? 0) + 70 + idx * 30 + k++ * 18 }, data: { button: b, text: actionText(b) }, selected });
-        edges.push({ id: `e:${b.id}`, source: p.id, sourceHandle: b.id, target: aid, selected, style: { strokeDasharray: '4 3', strokeWidth: selected ? 2.5 : 1.25 }, className: 'sf-edge' });
+        edges.push({ id: `e:${b.id}`, type: 'smoothstep', source: p.id, sourceHandle: b.id, target: aid, selected, style: { strokeDasharray: '4 3', strokeWidth: selected ? 2.5 : 1.25 }, className: 'sf-edge' });
       }
     });
   }
@@ -80,7 +80,7 @@ function Editor({ plan, onChange, className }: Props) {
   const redo = () => { const nxt = future.current.pop(); if (!nxt) return; past.current.push(planRef.current); onChange(nxt); force((n) => n + 1); };
 
   // Plans made before the flowchart existed (or from the interview) get a tidy layout once.
-  useEffect(() => { if (plan.pages.length && !hasLayout(plan)) onChange(layoutPlan(plan)); }, [plan, onChange]);
+  useEffect(() => { if (plan.pages.length && !hasLayout(plan)) onChange(fillLayout(plan)); }, [plan, onChange]);
 
   const openAdd = useCallback((pageId: string) => { setSel({ kind: 'page', id: pageId }); setPicker({ kind: 'button', pageId }); }, []);
   const graph = useMemo(() => buildGraph(plan, sel, actionPos.current, openAdd), [plan, sel, openAdd]);
@@ -169,7 +169,7 @@ function Editor({ plan, onChange, className }: Props) {
   const tool = 'inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1.5 text-[12px] font-medium text-neutral-700 transition-colors hover:bg-neutral-100 active:scale-95 disabled:opacity-40 dark:text-neutral-200 dark:hover:bg-neutral-800';
   return (
     <div className={cx('relative flex min-h-0 flex-col', className)}>
-      <div className="thin-scroll flex shrink-0 items-center gap-0.5 overflow-x-auto border-b border-neutral-200 px-1.5 py-1 dark:border-neutral-800" role="toolbar" aria-label="Flowchart tools">
+      <div className="flex shrink-0 flex-wrap items-center gap-0.5 border-b border-neutral-200 px-1.5 py-1 dark:border-neutral-800" role="toolbar" aria-label="Flowchart tools">
         <button type="button" className={tool} onClick={() => setPicker({ kind: 'page' })} disabled={plan.pages.length >= 20}><FilePlus2 className="h-4 w-4" />Page</button>
         <button type="button" className={tool} onClick={() => selPage && setPicker({ kind: 'button', pageId: selPage.id })} disabled={!selPage} title={selPage ? '' : 'Select a page first'}><MousePointerClick className="h-4 w-4" />Button</button>
         <button type="button" className={tool} onClick={() => selPage && setPicker({ kind: 'section', pageId: selPage.id })} disabled={!selPage} title={selPage ? '' : 'Select a page first'}><SquarePlus className="h-4 w-4" />Section</button>

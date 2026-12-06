@@ -1,0 +1,25 @@
+    <section class="panel">
+      <div class="row spread">
+        <div class="seg" role="group" aria-label="Game mode">
+          <button type="button" data-mode="cpu">vs Computer</button>
+          <button type="button" data-mode="2p">2 Players</button>
+        </div>
+        <div class="seg" role="group" aria-label="Difficulty" id="levels">
+          <button type="button" data-level="easy">Easy</button>
+          <button type="button" data-level="medium">Smart</button>
+          <button type="button" data-level="hard">Unbeatable</button>
+        </div>
+      </div>
+      <div class="scores" aria-label="Scores">
+        <div class="score x"><span id="label-x">You (X)</span><strong id="score-x">0</strong></div>
+        <div class="score d"><span>Draws</span><strong id="score-d">0</strong></div>
+        <div class="score o"><span id="label-o">Computer (O)</span><strong id="score-o">0</strong></div>
+      </div>
+      <p class="status" id="status" aria-live="polite">Your turn</p>
+      <div class="board" id="board" role="grid" aria-label="Tic-tac-toe board"></div>
+      <div class="row actions">
+        <button class="btn" type="button" id="again">New round</button>
+        <button class="btn ghost" type="button" id="reset">Reset scores</button>
+      </div>
+    </section>
+    <p class="muted hint">Tip: use the arrow keys and Enter to play with a keyboard.</p>

@@ -1,5 +1,6 @@
 // Cross-page project actions (code generation, project creation from analysis, exports).
 import JSZip from 'jszip';
+import { generateApp } from '../engine/blueprints';
 import { generateSite, SitePlanInvalidError } from '../engine/site/generate';
 import { useApp } from '../store/app';
 import { generateProject, WorkflowInvalidError } from '../engine/codegen';
@@ -23,7 +24,9 @@ export function generateForCurrent(): GenerateOutcome {
   if (!current) return { ok: false, kind: 'error', message: 'No project is open.' };
   const t0 = performance.now();
   try {
-    const result = current.site
+    const result = current.app
+      ? { ...generateApp(current.app, current.stack, current.name), workflowIncluded: false }
+      : current.site
       ? { ...generateSite(current.site, current.stack), workflowIncluded: false }
       : generateProject({ title: current.name, summary: current.description, requirements: { ...current.requirements, stack: current.stack, title: current.name }, workflow: current.workflow });
     updateProject({ files: result.files, generatedAt: Date.now(), filesEdited: false });

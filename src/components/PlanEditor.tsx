@@ -13,9 +13,21 @@ import { stepsPrompt, extractSteps } from '../ai/assistant';
 import { hasMeaningfulWorkflow } from '../engine/codegen';
 import { Badge, Button, Callout, Field, Input, Select, Toggle } from './ui';
 import { cx, errorMessage } from '../lib/utils';
+import { appForIdea } from '../engine/blueprints';
+import { AppPlan } from './AppPlan';
+
+type PlanProps = { sourceText: string; initialTitle?: string; initialStack?: StackId; initialFeatures?: string[]; compact?: boolean };
+
+/** Plan for a description: a complete built-in app when one is asked for ("tic tac toe"), otherwise the project plan. */
+export function PlanEditor(props: PlanProps) {
+  const match = useMemo(() => appForIdea(props.sourceText), [props.sourceText]);
+  const [declined, setDeclined] = useState(false);
+  if (match && !declined) return <AppPlan match={match} sourceText={props.sourceText} onDecline={() => setDeclined(true)} compact={props.compact} />;
+  return <ProjectPlanEditor {...props} />;
+}
 
 /** Editable project plan derived from a description: name, technology, features, flowchart option. */
-export function PlanEditor({ sourceText, initialTitle, initialStack, initialFeatures, compact }: { sourceText: string; initialTitle?: string; initialStack?: StackId; initialFeatures?: string[]; compact?: boolean }) {
+function ProjectPlanEditor({ sourceText, initialTitle, initialStack, initialFeatures, compact }: { sourceText: string; initialTitle?: string; initialStack?: StackId; initialFeatures?: string[]; compact?: boolean }) {
   const analysis = useMemo(() => analyse(sourceText), [sourceText]);
   const [title, setTitle] = useState(initialTitle ?? analysis.title);
   const [stack, setStack] = useState<StackId>(initialStack ?? analysis.recommended.stack);

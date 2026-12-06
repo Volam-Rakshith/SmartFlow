@@ -32,7 +32,7 @@ protocol.registerSchemesAsPrivileged([
 // Single instance: focus the existing window instead of opening a second copy.
 if (!app.requestSingleInstanceLock()) app.quit();
 
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json', '.wasm': 'application/wasm', '.txt': 'text/plain', '.ico': 'image/x-icon', '.woff2': 'font/woff2' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json', '.wasm': 'application/wasm', '.txt': 'text/plain', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.mp4': 'video/mp4', '.webm': 'video/webm', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp' };
 
 async function serve(request) {
   const url = new URL(request.url);
@@ -46,6 +46,17 @@ async function serve(request) {
     const headers = { 'content-type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream', 'x-content-type-options': 'nosniff' };
     // preview.html declares its own (stricter, opaque-origin) policy for user code.
     if (path.basename(file) !== 'preview.html' && file.endsWith('.html')) headers['content-security-policy'] = CSP;
+    // Media elements ask for byte ranges (needed for the looping loading video).
+    const range = /^bytes=(\d*)-(\d*)$/.exec(request.headers.get('range') || '');
+    if (range && (range[1] || range[2])) {
+      const size = data.length;
+      let start = range[1] ? Number(range[1]) : size - Number(range[2]);
+      let end = range[1] && range[2] ? Math.min(Number(range[2]), size - 1) : size - 1;
+      if (start < 0) start = 0;
+      if (start >= size || start > end) return new Response(null, { status: 416, headers: { 'content-range': `bytes */${size}` } });
+      return new Response(data.subarray(start, end + 1), { status: 206, headers: { ...headers, 'accept-ranges': 'bytes', 'content-range': `bytes ${start}-${end}/${size}`, 'content-length': String(end - start + 1) } });
+    }
+    headers['accept-ranges'] = 'bytes';
     return new Response(data, { headers });
   } catch {
     return new Response('Not found', { status: 404 });

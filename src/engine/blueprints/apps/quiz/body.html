@@ -1,0 +1,25 @@
+    <section class="panel" id="start-screen">
+      <h2 class="q-title" id="topic"></h2>
+      <p class="muted" id="intro"></p>
+      <label class="row timer-opt"><input type="checkbox" id="timed"> <span>Timed mode — 20 seconds per question</span></label>
+      <button class="btn block" type="button" id="start">Start quiz</button>
+      <p class="muted best" id="best"></p>
+    </section>
+    <section class="panel" id="quiz-screen" hidden>
+      <div class="row spread">
+        <span class="badge" id="progress-text">Question 1</span>
+        <span class="badge" id="timer" hidden>⏱ 20</span>
+        <span class="badge">Score <b id="score">0</b></span>
+      </div>
+      <div class="progress" aria-hidden="true"><div id="bar"></div></div>
+      <h2 class="question" id="question" aria-live="polite"></h2>
+      <div class="answers" id="answers" role="group" aria-label="Answers"></div>
+      <p class="explain" id="explain" aria-live="polite"></p>
+      <button class="btn block" type="button" id="next" hidden>Next question</button>
+    </section>
+    <section class="panel" id="end-screen" hidden>
+      <div class="result"><div class="ring" id="ring"><span id="percent">0%</span></div>
+        <div><h2 id="verdict"></h2><p class="muted" id="summary"></p></div></div>
+      <div class="row"><button class="btn" type="button" id="again">Play again</button><button class="btn ghost" type="button" id="review-btn">Review answers</button></div>
+      <ol class="review" id="review" hidden></ol>
+    </section>

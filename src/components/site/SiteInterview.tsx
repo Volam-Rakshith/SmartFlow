@@ -1,13 +1,13 @@
 // Page-by-page interview: idea → pages → (for each page) content → buttons and what they do → look & feel.
 // Works without AI (deterministic parsing). Every question has a suggested answer, so the user can
 // accept suggestions, type their own answer, or skip the remaining questions at any time.
+import { isPersonalSite } from '../../engine/site/profile';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, Check, FastForward, Send, Sparkles, Undo2 } from 'lucide-react';
 import type { SitePage, SitePlan } from '../../engine/site/model';
 import { SECTION_INFO, defaultStyle, sid } from '../../engine/site/model';
-import { analyse } from '../../engine/requirements';
 import {
-  attachButtons, buttonExamples, ctxFor, defaultSections, detectKind, parseButtons, parsePageNames, parseSections, parseStyle, planFromIdea, suggestButtons, suggestPages,
+  attachButtons, buttonExamples, ctxFor, defaultSections, detectKind, parseButtons, parsePageNames, parseSections, parseStyle, planFromIdea, siteNameFor, suggestButtons, suggestPages,
 } from '../../engine/site/suggest';
 import { Button, Card, Textarea } from '../ui';
 import { SiteFlowView } from './SiteFlowView';
@@ -19,9 +19,7 @@ interface Msg { role: 'bot' | 'user'; text: string }
 interface State { step: Step; idea: string; plan: SitePlan | null; msgs: Msg[] }
 
 const nameFrom = (idea: string) => {
-  const m = /\b(?:called|named|name\s+is)\s+["“']?([A-Za-z0-9][\w' &.-]{0,40}?)["”']?(?=[.,!?]|$|\s+(?:that|which|with|for|and|in)\b)/i.exec(idea);
-  if (m) return m[1].trim();
-  const t = analyse(idea).title.trim();
+  const t = siteNameFor(idea).trim();
   return t ? t.replace(/^\w/, (c) => c.toUpperCase()).slice(0, 60) : 'My Site';
 };
 
@@ -60,7 +58,7 @@ export function SiteInterview({ initialIdea, onFinish }: { initialIdea?: string;
       return { title: `Page ${step.page + 1} of ${total} — “${page.name}”: what should be on it?`, hint: 'e.g. a banner, cards for services, a gallery, FAQ, pricing, a contact form with name, email and message, a list of orders with customer, amount and date (visitors can add, edit, delete and search).', suggestion: sug, chips: ['banner', 'text', 'cards', 'form', 'list of …', 'gallery', 'FAQ', 'pricing', 'contact details', 'numbers'] };
     }
     if (step.kind === 'buttons' && page) {
-      const sug = suggestButtons(page, s.plan.pages).map((b) => `${b.label} → ${b.action.type === 'page' ? s.plan!.pages.find((p) => p.id === (b.action as { pageId: string }).pageId)?.name + ' page' : ''}`);
+      const sug = suggestButtons(page, s.plan.pages, isPersonalSite(s.idea)).map((b) => `${b.label} → ${b.action.type === 'page' ? s.plan!.pages.find((p) => p.id === (b.action as { pageId: string }).pageId)?.name + ' page' : ''}`);
       const builtIn = page.sections.some((x) => x.type === 'form' || x.type === 'list') ? ' Forms and lists already have their own working buttons (Submit, Add, Edit, Delete, Search).' : '';
       return { title: `Buttons on “${page.name}”: what is each called and what does it do?`, hint: `One per line: label → action. Actions: another page, a link, an email address, “call <number>”, “shows <message>”, or “dark mode”.${builtIn}`, suggestion: sug.length ? sug.join('\n') : 'none', chips: buttonExamples(page, s.plan.pages) };
     }
@@ -78,7 +76,7 @@ export function SiteInterview({ initialIdea, onFinish }: { initialIdea?: string;
     if (step.kind === 'idea') {
       const kind = detectKind(text);
       const name = nameFrom(text);
-      next = { ...next, idea: text, plan: { version: 1, kind, name, tagline: '', style: defaultStyle(kind), pages: [] }, step: { kind: 'pages' } };
+      next = { ...next, idea: text, plan: { version: 1, kind: isPersonalSite(text) ? 'website' : kind, name, tagline: '', style: defaultStyle(kind), pages: [], idea: text.slice(0, 8000) }, step: { kind: 'pages' } };
       next.msgs.push({ role: 'bot', text: `Got it — a ${kind} called “${name}”. You can rename it later.` });
     } else if (step.kind === 'pages' && s.plan) {
       const names = useSuggestion || !text ? suggestPages(s.idea) : parsePageNames(text, suggestPages(s.idea));
@@ -90,7 +88,7 @@ export function SiteInterview({ initialIdea, onFinish }: { initialIdea?: string;
       const pages = s.plan.pages.map((p, i) => (i === step.page ? { ...p, sections } : p));
       next = { ...next, plan: { ...s.plan, pages }, step: { kind: 'buttons', page: step.page } };
     } else if (step.kind === 'buttons' && s.plan && page) {
-      const buttons = useSuggestion ? suggestButtons(page, s.plan.pages) : text ? parseButtons(text, s.plan.pages) : [];
+      const buttons = useSuggestion ? suggestButtons(page, s.plan.pages, isPersonalSite(s.idea)) : text ? parseButtons(text, s.plan.pages) : [];
       const updated = attachButtons(page, buttons);
       const pages = s.plan.pages.map((p, i) => (i === step.page ? updated : p));
       const nextStep: Step = step.page + 1 < pages.length ? { kind: 'content', page: step.page + 1 } : { kind: 'style' };
@@ -118,7 +116,7 @@ export function SiteInterview({ initialIdea, onFinish }: { initialIdea?: string;
     let pages = s.plan.pages.length ? s.plan.pages : suggestPages(s.idea).map((n) => ({ id: sid('p'), name: n, sections: [] as SitePage['sections'] }));
     pages = pages.map((p) => (p.sections.length ? p : { ...p, sections: defaultSections(p.name, ctx) }));
     const doneButtons = step.kind === 'content' || step.kind === 'buttons' ? step.page : step.kind === 'style' ? pages.length : 0;
-    pages = pages.map((p, i) => (i >= doneButtons && !p.sections.some((x) => x.buttons.length) ? attachButtons(p, suggestButtons(p, pages)) : p));
+    pages = pages.map((p, i) => (i >= doneButtons && !p.sections.some((x) => x.buttons.length) ? attachButtons(p, suggestButtons(p, pages, isPersonalSite(s.idea))) : p));
     const plan = { ...s.plan, pages };
     setHistory((h) => [...h, s]);
     setS({ ...s, plan, step: { kind: 'done' }, msgs: [...s.msgs, { role: 'user', text: '(skip the remaining questions)' }, { role: 'bot', text: `Filled in the rest with suggestions:\n${pages.map((p) => '• ' + describePage(p, pages)).join('\n')}` }] });
