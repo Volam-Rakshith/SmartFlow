@@ -1,10 +1,11 @@
 import { lazy, Suspense, useEffect } from 'react';
+import { LoadingScreen } from './components/Loading';
 import { lazyWithReload, setBeforeReload } from './lib/chunkReload';
 import { useApp } from './store/app';
 import { useRoute, navigate } from './lib/router';
 import { Layout } from './components/Layout';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { Spinner, openModals } from './components/ui';
+import { openModals } from './components/ui';
 import { initEvolve } from './evolve/stats';
 import { onAndroidBack, exitApp } from './platform';
 import { onStorageModeChange } from './lib/db';
@@ -24,11 +25,13 @@ const ExportPage = lazy(lazyWithReload(() => import('./pages/Export')));
 const SettingsPage = lazy(lazyWithReload(() => import('./pages/Settings')));
 const Feedback = lazy(lazyWithReload(() => import('./pages/Feedback')));
 const About = lazy(lazyWithReload(() => import('./pages/About')));
+const SiteBuilder = lazy(lazyWithReload(() => import('./pages/SiteBuilder')));
 
 const ROUTES: Record<string, React.ComponentType> = {
   '/': Dashboard,
   '/assistant': Assistant,
   '/new': NewProject,
+  '/site': SiteBuilder,
   '/projects': Projects,
   '/flow': FlowEditor,
   '/sketch': Sketch,
@@ -42,14 +45,14 @@ const ROUTES: Record<string, React.ComponentType> = {
 const NEEDS_PROJECT = new Set(['/flow', '/code', '/preview', '/export']);
 
 function Loading() {
-  return <div className="flex h-full min-h-[200px] items-center justify-center gap-2 text-sm text-zinc-500"><Spinner /> Loading…</div>;
+  return <LoadingScreen />;
 }
 
 function NotFound() {
   return (
     <div className="py-16 text-center">
       <h1 className="text-lg font-semibold">Page not found</h1>
-      <p className="mt-1 text-sm text-zinc-500">The address does not match any page.</p>
+      <p className="mt-1 text-sm text-neutral-500">The address does not match any page.</p>
       <button className="mt-4 text-sm font-medium text-accent-600 underline" onClick={() => navigate('/')}>Go to dashboard</button>
     </div>
   );

@@ -40,10 +40,10 @@ export default function Dashboard() {
       )}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {actions.map((a) => (
-          <button key={a.title} onClick={() => navigate(a.path)} className="group rounded-xl border border-zinc-200 bg-white p-4 text-left transition-colors hover:border-accent-300 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-accent-700">
+          <button key={a.title} onClick={() => navigate(a.path)} className="group rounded-xl border border-neutral-200 bg-white p-4 text-left transition-colors hover:border-accent-300 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:border-accent-700">
             <div className="mb-2 inline-flex rounded-lg bg-accent-50 p-2 text-accent-600 dark:bg-accent-700/20 dark:text-accent-300">{a.icon}</div>
             <div className="flex items-center gap-1 text-sm font-semibold">{a.title}<ArrowRight className="h-3.5 w-3.5 opacity-0 transition-opacity group-hover:opacity-100" /></div>
-            <div className="mt-0.5 text-[13px] text-zinc-500 dark:text-zinc-400">{a.text}</div>
+            <div className="mt-0.5 text-[13px] text-neutral-500 dark:text-neutral-400">{a.text}</div>
           </button>
         ))}
       </div>
@@ -54,13 +54,13 @@ export default function Dashboard() {
           {projects.length === 0 ? (
             <EmptyState icon={<Code2 className="h-5 w-5" />} title="No projects yet" action={<Button variant="primary" onClick={() => navigate('/assistant')}>Start with the assistant</Button>}>Your projects will appear here. They are saved automatically on this device.</EmptyState>
           ) : (
-            <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">
+            <ul className="divide-y divide-neutral-100 dark:divide-neutral-800">
               {projects.slice(0, 6).map((p) => (
                 <li key={p.id}>
-                  <button onClick={() => void open(p.id)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-zinc-50 dark:hover:bg-zinc-800/50">
+                  <button onClick={() => void open(p.id)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-neutral-50 dark:hover:bg-neutral-800/50">
                     <div className="min-w-0 flex-1">
                       <div className="truncate text-sm font-medium">{p.name}</div>
-                      <div className="truncate text-[12px] text-zinc-500">{p.fileCount} files · {p.nodeCount} flowchart nodes · edited {timeAgo(p.updatedAt)}</div>
+                      <div className="truncate text-[12px] text-neutral-500">{p.fileCount} files · {p.nodeCount} flowchart nodes · edited {timeAgo(p.updatedAt)}</div>
                     </div>
                     <Badge>{STACKS[p.stack].short}</Badge>
                   </button>
@@ -75,8 +75,8 @@ export default function Dashboard() {
             <div className="space-y-2 p-4 text-[13px]">
               {ai.status === 'ready' || ai.status === 'generating' ? <p><Badge tone="success">Loaded</Badge> {modelById(ai.modelId ?? '')?.name}</p>
                 : ai.status === 'loading' ? <p>Loading… {ai.progress !== null ? Math.round(ai.progress * 100) + '%' : ''}</p>
-                : <p className="text-zinc-500">Not loaded. The built-in assistant and all tools work without it.</p>}
-              {device && <p className="text-[12px] text-zinc-500">WebGPU: {device.webgpu ? 'available' : 'not available'}{device.ramGB ? ` · reported memory ≈ ${device.ramGB >= 8 ? '8+' : device.ramGB} GB` : ''}</p>}
+                : <p className="text-neutral-500">Not loaded. The built-in assistant and all tools work without it.</p>}
+              {device && <p className="text-[12px] text-neutral-500">WebGPU: {device.webgpu ? 'available' : 'not available'}{device.ramGB ? ` · reported memory ≈ ${device.ramGB >= 8 ? '8+' : device.ramGB} GB` : ''}</p>}
               <Button size="sm" onClick={() => navigate('/assistant')}>Open assistant</Button>
             </div>
           </Card>
@@ -86,11 +86,11 @@ export default function Dashboard() {
               {storageMode === 'memory' && <Callout tone="warning">Storage unavailable — data will be lost on close.</Callout>}
               {usage ? (
                 <>
-                  <div className="h-2 overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800"><div className="h-full bg-accent-600" style={{ width: `${Math.max(1, usedPct * 100)}%` }} /></div>
-                  <p className="text-zinc-500">{formatBytes(usage.usage)} used of {formatBytes(usage.quota)} available{usage.persisted ? ' · persistent' : ''}. Includes downloaded AI models.</p>
+                  <div className="h-2 overflow-hidden rounded-full bg-neutral-200 dark:bg-neutral-800"><div className="h-full bg-accent-600" style={{ width: `${Math.max(1, usedPct * 100)}%` }} /></div>
+                  <p className="text-neutral-500">{formatBytes(usage.usage)} used of {formatBytes(usage.quota)} available{usage.persisted ? ' · persistent' : ''}. Includes downloaded AI models.</p>
                   {usedPct > 0.8 && <Callout tone="warning">Storage is almost full. Remove unused AI models or export and delete old projects.</Callout>}
                 </>
-              ) : <p className="text-zinc-500">Usage information is not available in this browser.</p>}
+              ) : <p className="text-neutral-500">Usage information is not available in this browser.</p>}
               <Button size="sm" variant="ghost" onClick={() => navigate('/settings')}>Manage storage</Button>
             </div>
           </Card>

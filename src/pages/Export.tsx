@@ -48,15 +48,15 @@ export default function ExportPage() {
         <Card>
           <CardHeader title="Source code (ZIP)" icon={<Archive className="h-4 w-4" />} subtitle={`${files.length} files · ${formatBytes(size)} uncompressed`} />
           <div className="space-y-3 p-4 text-[13px]">
-            <p className="text-zinc-600 dark:text-zinc-400">Complete project folder with README, dependency manifest, configuration, environment template and the flowchart (docs/).</p>
+            <p className="text-neutral-600 dark:text-neutral-400">Complete project folder with README, dependency manifest, configuration, environment template and the flowchart (docs/).</p>
             <Button variant="primary" loading={busy === 'zip'} disabled={!files.length} icon={<Archive className="h-4 w-4" />} onClick={() => void run('zip', async () => saveFile(`${slug}.zip`, await buildZip(project), 'application/zip'))}>Download ZIP</Button>
           </div>
         </Card>
         <Card>
           <CardHeader title="Project file" icon={<FileJson className="h-4 w-4" />} subtitle="Re-import later or on another device" />
           <div className="space-y-3 p-4 text-[13px]">
-            <p className="text-zinc-600 dark:text-zinc-400">Everything about this project — requirements, flowchart and files — in one JSON file. Import it from My Projects.</p>
-            <Button loading={busy === 'json'} icon={<FileJson className="h-4 w-4" />} onClick={() => void run('json', () => saveFile(`${slug}.flowgenesis.json`, projectBackupJson(project), 'application/json'))}>Export project file</Button>
+            <p className="text-neutral-600 dark:text-neutral-400">Everything about this project — requirements, flowchart and files — in one JSON file. Import it from My Projects.</p>
+            <Button loading={busy === 'json'} icon={<FileJson className="h-4 w-4" />} onClick={() => void run('json', () => saveFile(`${slug}.sketchflow.json`, projectBackupJson(project), 'application/json'))}>Export project file</Button>
           </div>
         </Card>
         <Card>
@@ -68,7 +68,7 @@ export default function ExportPage() {
         </Card>
         <Card>
           <CardHeader title="Run & deploy" icon={<Rocket className="h-4 w-4" />} />
-          <div className="space-y-2 p-4 text-[13px] text-zinc-600 dark:text-zinc-400">
+          <div className="space-y-2 p-4 text-[13px] text-neutral-600 dark:text-neutral-400">
             <p>{info.deploy}</p>
             <p>Exact setup commands are in the generated <code>README.md</code>.</p>
             {info.kind === 'python-web' && <Badge tone="warning">Needs a Python server</Badge>}

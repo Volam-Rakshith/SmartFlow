@@ -1,4 +1,4 @@
-// FlowGenesis desktop shell (Electron). Loads the same web build as GitHub Pages/Android.
+// SketchFlow desktop shell (Electron). Loads the same web build as GitHub Pages/Android.
 // Security: contextIsolation + sandbox, no nodeIntegration, strict CSP, a private app:// scheme,
 // blocked navigation/new windows, deny-by-default permissions and validated IPC.
 'use strict';
@@ -7,7 +7,7 @@ const path = require('node:path');
 const fs = require('node:fs/promises');
 
 const APP_DIR = path.join(__dirname, 'app'); // copy of ../dist (see package.json "prepare-app")
-const ORIGIN = 'app://flowgenesis';
+const ORIGIN = 'app://sketchflow';
 const MAX_SAVE = 300 * 1024 * 1024;
 const MAX_OPEN = 200 * 1024 * 1024;
 
@@ -36,7 +36,7 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.
 
 async function serve(request) {
   const url = new URL(request.url);
-  if (url.host !== 'flowgenesis') return new Response('Not found', { status: 404 });
+  if (url.host !== 'sketchflow') return new Response('Not found', { status: 404 });
   let rel = decodeURIComponent(url.pathname);
   if (rel === '/' || rel === '') rel = '/index.html';
   const file = path.normalize(path.join(APP_DIR, rel));
@@ -102,11 +102,11 @@ function registerIpc() {
 function createWindow() {
   const win = new BrowserWindow({
     width: 1360, height: 860, minWidth: 900, minHeight: 600,
-    title: 'FlowGenesis',
+    title: 'SketchFlow',
     backgroundColor: '#fafafa',
     show: false,
     autoHideMenuBar: true,
-    icon: path.join(__dirname, 'build', 'icon.png'),
+    icon: path.join(__dirname, 'assets', 'icon.png'),
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
@@ -130,7 +130,7 @@ function createWindow() {
   });
   win.webContents.on('render-process-gone', (_e, details) => {
     if (details.reason === 'clean-exit') return;
-    const choice = dialog.showMessageBoxSync(win, { type: 'error', message: 'FlowGenesis stopped unexpectedly.', detail: `Reason: ${details.reason}. Your projects are saved automatically.`, buttons: ['Reload', 'Quit'] });
+    const choice = dialog.showMessageBoxSync(win, { type: 'error', message: 'SketchFlow stopped unexpectedly.', detail: `Reason: ${details.reason}. Your projects are saved automatically.`, buttons: ['Reload', 'Quit'] });
     if (choice === 0) win.reload(); else app.quit();
   });
 

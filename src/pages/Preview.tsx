@@ -1,3 +1,4 @@
+import { WaitCompanion } from '../components/Loading';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CheckCircle2, Monitor, Play, Plus, RotateCcw, Smartphone, Square, Tablet, Trash2, XCircle, FlaskConical, Terminal, AppWindow } from 'lucide-react';
 import { useApp } from '../store/app';
@@ -87,7 +88,7 @@ function WebPreview() {
   const width = size === 'phone' ? 390 : size === 'tablet' ? 820 : '100%';
   return (
     <div className="flex h-full flex-col">
-      <div className="flex shrink-0 flex-wrap items-center gap-1 border-b border-zinc-200 px-2 py-1.5 dark:border-zinc-800">
+      <div className="flex shrink-0 flex-wrap items-center gap-1 border-b border-neutral-200 px-2 py-1.5 dark:border-neutral-800">
         <Button size="sm" variant="primary" icon={<RotateCcw className="h-4 w-4" />} onClick={() => void build()}>Reload</Button>
         <Button size="sm" variant="ghost" icon={<Square className="h-4 w-4" />} disabled={status !== 'running'} onClick={() => setStatus('stopped')}>Stop</Button>
         <Button size="sm" variant="ghost" onClick={() => { storage.current = {}; void build(); }} title="Clears the preview's localStorage data">Reset data</Button>
@@ -98,9 +99,9 @@ function WebPreview() {
         </div>
       </div>
       {error && <div className="p-3"><Callout tone="error" title="The preview could not be built">{error}</Callout></div>}
-      {warnings.length > 0 && <div className="shrink-0 px-3 pt-2 text-[12px] text-zinc-500">{warnings.join(' · ')}</div>}
+      {warnings.length > 0 && <div className="shrink-0 px-3 pt-2 text-[12px] text-neutral-500">{warnings.join(' · ')}</div>}
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-        <div className="flex min-h-[300px] flex-1 justify-center overflow-auto bg-zinc-100 p-2 dark:bg-zinc-950">
+        <div className="flex min-h-[300px] flex-1 justify-center overflow-auto bg-neutral-100 p-2 dark:bg-neutral-950">
           {status === 'running' ? (
             <iframe
               key={nonce}
@@ -108,20 +109,20 @@ function WebPreview() {
               title="App preview"
               src="./preview.html"
               sandbox="allow-scripts allow-forms allow-modals"
-              className="h-full rounded-md border border-zinc-200 bg-white dark:border-zinc-800"
+              className="h-full rounded-md border border-neutral-200 bg-white dark:border-neutral-800"
               style={{ width, maxWidth: '100%' }}
             />
           ) : (
-            <div className="flex items-center justify-center text-sm text-zinc-500">{status === 'building' ? 'Building preview…' : status === 'unresponsive' ? 'The preview was stopped because it stopped responding.' : 'Preview stopped.'}</div>
+            <div className="flex items-center justify-center text-sm text-neutral-500">{status === 'building' ? 'Building preview…' : status === 'unresponsive' ? 'The preview was stopped because it stopped responding.' : 'Preview stopped.'}</div>
           )}
         </div>
-        <div className="flex h-48 shrink-0 flex-col border-t border-zinc-200 dark:border-zinc-800 lg:h-auto lg:w-96 lg:border-l lg:border-t-0">
-          <div className="flex items-center justify-between border-b border-zinc-200 px-3 py-1 text-[12px] font-semibold dark:border-zinc-800">
-            Console <button className="font-normal text-zinc-500 hover:underline" onClick={() => setLogs([])}>Clear</button>
+        <div className="flex h-48 shrink-0 flex-col border-t border-neutral-200 dark:border-neutral-800 lg:h-auto lg:w-96 lg:border-l lg:border-t-0">
+          <div className="flex items-center justify-between border-b border-neutral-200 px-3 py-1 text-[12px] font-semibold dark:border-neutral-800">
+            Console <button className="font-normal text-neutral-500 hover:underline" onClick={() => setLogs([])}>Clear</button>
           </div>
-          <div className="thin-scroll min-h-0 flex-1 overflow-y-auto bg-white p-2 font-mono text-[12px] dark:bg-zinc-900">
-            {logs.length === 0 ? <span className="text-zinc-400">No console output.</span> : logs.map((l, i) => (
-              <div key={i} className={cx('whitespace-pre-wrap break-words border-b border-zinc-100 py-0.5 dark:border-zinc-800', l.level === 'error' ? 'text-red-600' : l.level === 'warn' ? 'text-amber-600' : '')}>{l.text}</div>
+          <div className="thin-scroll min-h-0 flex-1 overflow-y-auto bg-white p-2 font-mono text-[12px] dark:bg-neutral-900">
+            {logs.length === 0 ? <span className="text-neutral-400">No console output.</span> : logs.map((l, i) => (
+              <div key={i} className={cx('whitespace-pre-wrap break-words border-b border-neutral-100 py-0.5 dark:border-neutral-800', l.level === 'error' ? 'text-red-600' : l.level === 'warn' ? 'text-amber-600' : '')}>{l.text}</div>
             ))}
           </div>
         </div>
@@ -253,19 +254,20 @@ function ConsoleRunner({ lang }: { lang: 'js' | 'py' }) {
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-zinc-200 px-2 py-1.5 dark:border-zinc-800">
+      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-neutral-200 px-2 py-1.5 dark:border-neutral-800">
         <Select value={entry} onChange={(e) => setEntry(e.target.value)} className="h-8 w-auto text-[13px]" aria-label="Entry file">
           {entries.map((p) => <option key={p} value={p}>{p}</option>)}
         </Select>
         <Button size="sm" variant="primary" icon={<Play className="h-4 w-4" />} onClick={start} disabled={running && !waiting && lang === 'py'}>{running || waiting ? 'Restart' : 'Run'}</Button>
         <Button size="sm" variant="ghost" icon={<Square className="h-4 w-4" />} onClick={stop} disabled={!running && !waiting}>Stop</Button>
         <Button size="sm" variant="ghost" icon={<Trash2 className="h-4 w-4" />} onClick={() => setLines([])}>Clear</Button>
-        <span className="text-[12px] text-zinc-500">{status || (running && !waiting ? 'Running…' : waiting ? 'Waiting for input' : '')}</span>
+        <span className="text-[12px] text-neutral-500">{status || (running && !waiting ? 'Running…' : waiting ? 'Waiting for input' : '')}</span>
       </div>
       {isWebPython && <div className="shrink-0 px-3 pt-2"><Callout tone="info">Flask and Django web servers cannot run inside the browser. Here you can run the workflow module and other command-line scripts. Run the full web app locally with the commands in README.md.</Callout></div>}
-      {lang === 'py' && <p className="shrink-0 px-3 pt-2 text-[12px] text-zinc-500">Python runs locally via Pyodide (downloaded on first use, ~10 MB). Input is replayed: after each line you type, the program re-runs from the start with all your inputs and only new output is shown.</p>}
-      <div ref={outRef} className="thin-scroll m-2 min-h-0 flex-1 overflow-y-auto rounded-lg bg-zinc-950 p-3 font-mono text-[13px] leading-relaxed text-zinc-100" onClick={() => inputRef.current?.focus()}>
-        {lines.map((l, i) => <span key={i} className={cx('whitespace-pre-wrap break-words', l.kind === 'err' && 'text-red-400', l.kind === 'in' && 'text-emerald-400', l.kind === 'info' && 'text-zinc-500')}>{l.text}</span>)}
+      {lang === 'py' && <p className="shrink-0 px-3 pt-2 text-[12px] text-neutral-500">Python runs locally via Pyodide (downloaded on first use, ~10 MB). Input is replayed: after each line you type, the program re-runs from the start with all your inputs and only new output is shown.</p>}
+      {running && !waiting && /load|download|start|prepar/i.test(status) && <WaitCompanion className="shrink-0 px-3 pt-2" />}
+      <div ref={outRef} className="thin-scroll m-2 min-h-0 flex-1 overflow-y-auto rounded-lg bg-neutral-950 p-3 font-mono text-[13px] leading-relaxed text-neutral-100" onClick={() => inputRef.current?.focus()}>
+        {lines.map((l, i) => <span key={i} className={cx('whitespace-pre-wrap break-words', l.kind === 'err' && 'text-red-400', l.kind === 'in' && 'text-neutral-400', l.kind === 'info' && 'text-neutral-500')}>{l.text}</span>)}
         {(running || waiting) && <span className="animate-pulse">▌</span>}
       </div>
       <form className="flex shrink-0 gap-2 px-2 pb-2" onSubmit={(e) => { e.preventDefault(); send(); }}>
@@ -273,9 +275,9 @@ function ConsoleRunner({ lang }: { lang: 'js' | 'py' }) {
         <Button type="submit" disabled={!waiting && !(running && lang === 'js')}>Send</Button>
       </form>
       {Object.keys(outFiles).length > 0 && (
-        <details className="mx-2 mb-2 shrink-0 rounded-lg border border-zinc-200 p-2 text-[12px] dark:border-zinc-800">
+        <details className="mx-2 mb-2 shrink-0 rounded-lg border border-neutral-200 p-2 text-[12px] dark:border-neutral-800">
           <summary className="cursor-pointer font-medium">Files written by the program ({Object.keys(outFiles).length}) — kept in memory only</summary>
-          {Object.entries(outFiles).map(([k, v]) => <div key={k} className="mt-1"><div className="font-mono text-zinc-500">{k}</div><pre className="max-h-32 overflow-auto rounded bg-zinc-50 p-1.5 dark:bg-zinc-900">{v.slice(0, 5000)}</pre></div>)}
+          {Object.entries(outFiles).map(([k, v]) => <div key={k} className="mt-1"><div className="font-mono text-neutral-500">{k}</div><pre className="max-h-32 overflow-auto rounded bg-neutral-50 p-1.5 dark:bg-neutral-900">{v.slice(0, 5000)}</pre></div>)}
         </details>
       )}
     </div>
@@ -315,13 +317,13 @@ function WorkflowTests() {
         <Button icon={<Plus className="h-4 w-4" />} onClick={() => setCases([...cases, { id: uid('t'), name: `Test ${cases.length + 1}`, inputs: '', expect: '' }])}>Add test</Button>
         {Object.keys(results).length > 0 && <Badge tone={passed === cases.length ? 'success' : 'danger'}>{passed}/{cases.length} passed</Badge>}
       </div>
-      <p className="text-[12px] text-zinc-500">Inputs: one value per line, in the order the workflow asks. Expected output: each line must appear somewhere in the output (case-insensitive). Tests run in an isolated worker with a {Math.round(timeoutMs / 1000)} s limit.</p>
+      <p className="text-[12px] text-neutral-500">Inputs: one value per line, in the order the workflow asks. Expected output: each line must appear somewhere in the output (case-insensitive). Tests run in an isolated worker with a {Math.round(timeoutMs / 1000)} s limit.</p>
       {cases.map((c, i) => {
         const r = results[c.id];
         return (
-          <div key={c.id} className={cx('rounded-lg border p-3', r ? (r.pass ? 'border-emerald-300 dark:border-emerald-800' : 'border-red-300 dark:border-red-800') : 'border-zinc-200 dark:border-zinc-800')}>
+          <div key={c.id} className={cx('rounded-lg border p-3', r ? (r.pass ? 'border-neutral-300 dark:border-neutral-800' : 'border-red-300 dark:border-red-800') : 'border-neutral-200 dark:border-neutral-800')}>
             <div className="mb-2 flex items-center gap-2">
-              {r && (r.pass ? <CheckCircle2 className="h-4 w-4 text-emerald-600" /> : <XCircle className="h-4 w-4 text-red-600" />)}
+              {r && (r.pass ? <CheckCircle2 className="h-4 w-4 text-neutral-900 dark:text-neutral-100" /> : <XCircle className="h-4 w-4 text-red-600" />)}
               <Input value={c.name} onChange={(e) => setCases(cases.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} className="h-8 max-w-xs" aria-label="Test name" />
               <Button size="sm" variant="ghost" className="ml-auto" icon={<Trash2 className="h-3.5 w-3.5" />} onClick={() => setCases(cases.filter((x) => x.id !== c.id))} aria-label="Delete test" />
             </div>
@@ -330,7 +332,7 @@ function WorkflowTests() {
               <Textarea rows={3} value={c.expect} onChange={(e) => setCases(cases.map((x, j) => (j === i ? { ...x, expect: e.target.value } : x)))} placeholder={'Expected output, e.g.\nPass'} className="font-mono text-[12px]" aria-label="Expected output" />
             </div>
             {r && (
-              <div className="mt-2 rounded bg-zinc-50 p-2 font-mono text-[12px] dark:bg-zinc-900">
+              <div className="mt-2 rounded bg-neutral-50 p-2 font-mono text-[12px] dark:bg-neutral-900">
                 <div className="whitespace-pre-wrap">{r.output || '(no output)'}</div>
                 {r.error && <div className="mt-1 whitespace-pre-wrap text-red-600">{r.error}</div>}
               </div>
@@ -357,9 +359,9 @@ export default function Preview() {
   }
   return (
     <div className="flex h-full flex-col">
-      <div className="flex shrink-0 items-center gap-2 border-b border-zinc-200 bg-white px-2 py-1.5 dark:border-zinc-800 dark:bg-zinc-900">
+      <div className="flex shrink-0 items-center gap-2 border-b border-neutral-200 bg-white px-2 py-1.5 dark:border-neutral-800 dark:bg-neutral-900">
         <Tabs value={tab} onChange={setTab} items={options} />
-        {project.lastRun && <span className={cx('ml-auto hidden text-[12px] sm:inline', project.lastRun.ok ? 'text-emerald-600' : 'text-red-600')}>Last run: {project.lastRun.summary}</span>}
+        {project.lastRun && <span className={cx('ml-auto hidden text-[12px] sm:inline', project.lastRun.ok ? 'text-neutral-900 dark:text-neutral-100' : 'text-red-600')}>Last run: {project.lastRun.summary}</span>}
       </div>
       <div className="min-h-0 flex-1">
         {tab === 'app' && <WebPreview />}

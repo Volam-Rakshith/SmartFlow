@@ -100,16 +100,16 @@ export default function Feedback() {
         <Card className="p-6 text-center sm:p-10">
           <div className="mx-auto mb-4 inline-flex rounded-full bg-accent-50 p-3 text-accent-600 dark:bg-accent-700/20 dark:text-accent-300"><MessageSquareHeart className="h-6 w-6" /></div>
           <h2 className="text-lg font-semibold">{CLOSED_MESSAGES[availability.variant].title}</h2>
-          <div className="mx-auto mt-3 max-w-md space-y-3 text-[14px] leading-relaxed text-zinc-600 dark:text-zinc-400">
+          <div className="mx-auto mt-3 max-w-md space-y-3 text-[14px] leading-relaxed text-neutral-600 dark:text-neutral-400">
             {CLOSED_MESSAGES[availability.variant].paragraphs.map((p) => <p key={p}>{p}</p>)}
           </div>
-          {hadDraft && <p className="mx-auto mt-5 max-w-md rounded-lg bg-zinc-50 px-3 py-2 text-[12px] text-zinc-500 dark:bg-zinc-800">Your message was not sent. It is saved on this device and will be here when the form is available again.</p>}
+          {hadDraft && <p className="mx-auto mt-5 max-w-md rounded-lg bg-neutral-50 px-3 py-2 text-[12px] text-neutral-500 dark:bg-neutral-800">Your message was not sent. It is saved on this device and will be here when the form is available again.</p>}
         </Card>
       ) : sent ? (
         <Card className="p-6 text-center sm:p-10">
-          <CheckCircle2 className="mx-auto mb-3 h-8 w-8 text-emerald-600" />
+          <CheckCircle2 className="mx-auto mb-3 h-8 w-8 text-neutral-900 dark:text-neutral-100" />
           <h2 className="text-lg font-semibold">Thank you — your message was sent.</h2>
-          <p className="mt-2 text-[14px] text-zinc-600 dark:text-zinc-400">We received it successfully. If you included an email address, we may reply there.</p>
+          <p className="mt-2 text-[14px] text-neutral-600 dark:text-neutral-400">We received it successfully. If you included an email address, we may reply there.</p>
           <Button className="mt-5" onClick={() => setSent(false)}>Send another message</Button>
         </Card>
       ) : (
@@ -136,21 +136,21 @@ export default function Feedback() {
               <Field label="Email (optional)" error={errors.email} hint="Only if you would like a reply.">{(id) => <Input id={id} type="email" inputMode="email" autoComplete="email" value={draft.email} maxLength={200} onChange={(e) => set('email', e.target.value)} />}</Field>
               <Field label="App version (optional)">{(id) => <Input id={id} value={draft.version} maxLength={40} onChange={(e) => set('version', e.target.value)} />}</Field>
             </div>
-            <div className="rounded-lg border border-zinc-200 p-3 dark:border-zinc-800">
+            <div className="rounded-lg border border-neutral-200 p-3 dark:border-neutral-800">
               <Toggle checked={draft.includeDevice} onChange={(v) => set('includeDevice', v)} label="Include technical device information" description="Helps us reproduce problems. Nothing else is collected." />
-              {draft.includeDevice && <p className="mt-2 break-words rounded bg-zinc-50 p-2 font-mono text-[11px] text-zinc-600 dark:bg-zinc-900 dark:text-zinc-400">Will be sent: {deviceInfo()}</p>}
+              {draft.includeDevice && <p className="mt-2 break-words rounded bg-neutral-50 p-2 font-mono text-[11px] text-neutral-600 dark:bg-neutral-900 dark:text-neutral-400">Will be sent: {deviceInfo()}</p>}
             </div>
             {/* Honeypot: hidden from people, often filled in by bots */}
             <div aria-hidden="true" className="absolute -left-[9999px] h-0 w-0 overflow-hidden">
               <label>Leave this field empty<input tabIndex={-1} autoComplete="off" value={honeypot} onChange={(e) => setHoneypot(e.target.value)} /></label>
             </div>
-            {availability.status === 'open' && availability.recheck && <p className="text-[12px] text-zinc-500">The feedback form is available again.</p>}
+            {availability.status === 'open' && availability.recheck && <p className="text-[12px] text-neutral-500">The feedback form is available again.</p>}
             {result && !result.ok && <Callout tone="error" action={<Button size="sm" onClick={() => void submit()} loading={sending}>Try again</Button>}>{result.message}</Callout>}
             <div className="flex flex-wrap items-center gap-3">
               <Button type="submit" variant="primary" icon={<Send className="h-4 w-4" />} loading={sending} disabled={availability.status === 'unconfigured'}>{sending ? 'Sending…' : 'Send message'}</Button>
-              <span className="text-[12px] text-zinc-500"><Mail className="mr-1 inline h-3 w-3" />Sent via Web3Forms. Attachments are not supported — describe screenshots in words.</span>
+              <span className="text-[12px] text-neutral-500"><Mail className="mr-1 inline h-3 w-3" />Sent via Web3Forms. Attachments are not supported — describe screenshots in words.</span>
             </div>
-            <p className="text-[12px] text-zinc-500">Only the fields above are sent. Your projects, code and AI conversations are never included.</p>
+            <p className="text-[12px] text-neutral-500">Only the fields above are sent. Your projects, code and AI conversations are never included.</p>
           </form>
         </Card>
       )}

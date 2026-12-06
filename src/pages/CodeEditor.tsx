@@ -16,6 +16,7 @@ import { STACKS } from '../engine/stacks';
 import { saveFile } from '../platform';
 import { slugify } from '../engine/codegen/shared';
 import { useAi, chatComplete, isModelReady } from '../ai/engine';
+import { stripCode } from '../ai/assistant';
 import { BRAND } from '../config/branding';
 
 interface TreeNode { name: string; path: string; children?: TreeNode[] }
@@ -157,9 +158,9 @@ export default function CodeEditor() {
       const content = files[active].slice(0, 7000);
       const truncated = files[active].length > 7000;
       await chatComplete([
-        { role: 'system', content: `You are a careful code reviewer inside ${BRAND.name}. Answer concisely. If you suggest changes, show short code snippets. Say when you are unsure.` },
+        { role: 'system', content: `You are a guide inside ${BRAND.name} who explains code in plain words. Explain what the file does, point out problems and say in words what to change (file and line). Never write code or code snippets. Answer concisely and say when you are unsure.` },
         { role: 'user', content: `File: ${active}${truncated ? ' (truncated)' : ''}\n\`\`\`\n${content}\n\`\`\`\n\n${aiQuestion.slice(0, 1000)}` },
-      ], { signal: ctrl.signal, maxTokens: 700, onToken: setAiAnswer });
+      ], { signal: ctrl.signal, maxTokens: 700, onToken: (t) => setAiAnswer(stripCode(t)) });
     } catch (e) {
       setAiAnswer(`The AI model failed: ${errorMessage(e)}`);
     } finally {
@@ -170,18 +171,18 @@ export default function CodeEditor() {
 
   const renderTree = (nodes: TreeNode[], depth = 0) => nodes.map((n) => n.children ? (
     <div key={n.path}>
-      <button onClick={() => setCollapsed((c) => { const s = new Set(c); if (s.has(n.path)) s.delete(n.path); else s.add(n.path); return s; })} className="flex w-full items-center gap-1 rounded px-1 py-1 text-left text-[13px] hover:bg-zinc-100 dark:hover:bg-zinc-800" style={{ paddingLeft: depth * 12 + 4 }}>
-        {collapsed.has(n.path) ? <ChevronRight className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}<Folder className="h-3.5 w-3.5 text-zinc-400" />{n.name}
+      <button onClick={() => setCollapsed((c) => { const s = new Set(c); if (s.has(n.path)) s.delete(n.path); else s.add(n.path); return s; })} className="flex w-full items-center gap-1 rounded px-1 py-1 text-left text-[13px] hover:bg-neutral-100 dark:hover:bg-neutral-800" style={{ paddingLeft: depth * 12 + 4 }}>
+        {collapsed.has(n.path) ? <ChevronRight className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}<Folder className="h-3.5 w-3.5 text-neutral-400" />{n.name}
       </button>
       {!collapsed.has(n.path) && renderTree(n.children, depth + 1)}
     </div>
   ) : (
-    <div key={n.path} className={cx('group flex items-center rounded', active === n.path ? 'bg-accent-50 text-accent-700 dark:bg-accent-700/20 dark:text-accent-300' : 'hover:bg-zinc-100 dark:hover:bg-zinc-800')}>
+    <div key={n.path} className={cx('group flex items-center rounded', active === n.path ? 'bg-accent-50 text-accent-700 dark:bg-accent-700/20 dark:text-accent-300' : 'hover:bg-neutral-100 dark:hover:bg-neutral-800')}>
       <button onClick={() => open(n.path)} className="flex min-w-0 flex-1 items-center gap-1.5 py-1 text-left text-[13px]" style={{ paddingLeft: depth * 12 + 20 }}>
-        <File className="h-3.5 w-3.5 shrink-0 text-zinc-400" /><span className="truncate">{n.name}</span>
+        <File className="h-3.5 w-3.5 shrink-0 text-neutral-400" /><span className="truncate">{n.name}</span>
       </button>
-      <button onClick={() => setRenameFrom({ from: n.path, to: n.path })} className="hidden p-1 text-zinc-400 hover:text-zinc-700 group-hover:block" aria-label={`Rename ${n.path}`}><Pencil className="h-3 w-3" /></button>
-      <button onClick={() => setConfirmDel(n.path)} className="hidden p-1 text-zinc-400 hover:text-red-600 group-hover:block" aria-label={`Delete ${n.path}`}><Trash2 className="h-3 w-3" /></button>
+      <button onClick={() => setRenameFrom({ from: n.path, to: n.path })} className="hidden p-1 text-neutral-400 hover:text-neutral-700 group-hover:block" aria-label={`Rename ${n.path}`}><Pencil className="h-3 w-3" /></button>
+      <button onClick={() => setConfirmDel(n.path)} className="hidden p-1 text-neutral-400 hover:text-red-600 group-hover:block" aria-label={`Delete ${n.path}`}><Trash2 className="h-3 w-3" /></button>
     </div>
   ));
 
@@ -199,12 +200,13 @@ export default function CodeEditor() {
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex shrink-0 items-center gap-1 overflow-x-auto border-b border-zinc-200 bg-white px-2 py-1.5 dark:border-zinc-800 dark:bg-zinc-900">
+      <div className="flex shrink-0 items-center gap-1 overflow-x-auto border-b border-neutral-200 bg-white px-2 py-1.5 dark:border-neutral-800 dark:bg-neutral-900">
         <Button size="sm" variant="ghost" icon={<PanelLeft className="h-4 w-4" />} onClick={() => setSideOpen((v) => !v)} aria-label="Toggle file panel" />
         <Button size="sm" variant="ghost" icon={<Search className="h-4 w-4" />} onClick={() => editor.current?.openSearch()} disabled={!active}>Find</Button>
         <Button size="sm" variant="ghost" icon={<RefreshCw className="h-4 w-4" />} onClick={() => regenerate()}>Regenerate</Button>
+        {project.site && <Button size="sm" variant="ghost" onClick={() => navigate('/site')}>Edit pages</Button>}
         {project.filesEdited && <Badge tone="warning">Edited</Badge>}
-        <span className="hidden text-[12px] text-zinc-500 sm:inline">{paths.length} files · {formatBytes(totalSize)}</span>
+        <span className="hidden text-[12px] text-neutral-500 sm:inline">{paths.length} files · {formatBytes(totalSize)}</span>
         <div className="ml-auto flex items-center gap-1 pl-2">
           <Button size="sm" variant="ghost" icon={<Download className="h-4 w-4" />} onClick={() => void download()}>ZIP</Button>
           <Button size="sm" variant="primary" icon={<MonitorPlay className="h-4 w-4" />} onClick={() => navigate('/preview')}>Run</Button>
@@ -212,22 +214,22 @@ export default function CodeEditor() {
       </div>
       {genWarnings.length > 0 && (
         <div className="shrink-0 border-b border-amber-200 bg-amber-50 px-3 py-1.5 text-[12px] text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
-          {genWarnings.slice(0, 3).join(' · ')} <button className="ml-2 underline" onClick={() => setGenWarnings([])}>Dismiss</button>
+          {genWarnings[0]}{genWarnings.length > 1 && <span className="opacity-80"> (+{genWarnings.length - 1} more note{genWarnings.length > 2 ? 's' : ''} in README.md)</span>} <button className="ml-2 underline" onClick={() => setGenWarnings([])}>Dismiss</button>
         </div>
       )}
       <div className="relative flex min-h-0 flex-1">
         {sideOpen && (
-          <aside className="absolute inset-y-0 left-0 z-10 flex w-72 max-w-[85vw] flex-col border-r border-zinc-200 bg-white shadow-lg dark:border-zinc-800 dark:bg-zinc-900 md:static md:w-64 md:shadow-none">
-            <div className="flex items-center gap-0.5 border-b border-zinc-200 p-1 dark:border-zinc-800">
+          <aside className="absolute inset-y-0 left-0 z-10 flex w-72 max-w-[85vw] flex-col border-r border-neutral-200 bg-white shadow-lg dark:border-neutral-800 dark:bg-neutral-900 md:static md:w-64 md:shadow-none">
+            <div className="flex items-center gap-0.5 border-b border-neutral-200 p-1 dark:border-neutral-800">
               {([['files', <File key="f" className="h-3.5 w-3.5" />, 'Files'], ['search', <Search key="s" className="h-3.5 w-3.5" />, 'Search'], ['integrations', <Plug key="i" className="h-3.5 w-3.5" />, 'Services'], ['ai', <Sparkles key="a" className="h-3.5 w-3.5" />, 'AI']] as const).map(([id, icon, label]) => (
-                <button key={id} onClick={() => setSide(id)} title={label} className={cx('flex flex-1 items-center justify-center gap-1 rounded-md px-1.5 py-1 text-[12px] font-medium', side === id ? 'bg-zinc-100 dark:bg-zinc-800' : 'text-zinc-500')}>{icon}<span className="hidden lg:inline">{label}</span></button>
+                <button key={id} onClick={() => setSide(id)} title={label} className={cx('flex flex-1 items-center justify-center gap-1 rounded-md px-1.5 py-1 text-[12px] font-medium', side === id ? 'bg-neutral-100 dark:bg-neutral-800' : 'text-neutral-500')}>{icon}<span className="hidden lg:inline">{label}</span></button>
               ))}
             </div>
             <div className="thin-scroll min-h-0 flex-1 overflow-y-auto p-1.5">
               {side === 'files' && (
                 <>
                   <div className="mb-1 flex items-center justify-between px-1">
-                    <span className="text-[11px] font-semibold uppercase tracking-wide text-zinc-500">Explorer</span>
+                    <span className="text-[11px] font-semibold uppercase tracking-wide text-neutral-500">Explorer</span>
                     <Button size="sm" variant="ghost" className="h-7 px-1.5" icon={<FilePlus className="h-3.5 w-3.5" />} onClick={() => setNewFile('')} aria-label="New file" />
                   </div>
                   {renderTree(tree)}
@@ -236,10 +238,10 @@ export default function CodeEditor() {
               {side === 'search' && (
                 <div className="space-y-2 p-1">
                   <Input autoFocus value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search all files" aria-label="Search all files" />
-                  {query.trim().length >= 2 && <p className="text-[12px] text-zinc-500">{results.length >= 300 ? '300+' : results.length} matches</p>}
+                  {query.trim().length >= 2 && <p className="text-[12px] text-neutral-500">{results.length >= 300 ? '300+' : results.length} matches</p>}
                   {results.map((r, i) => (
-                    <button key={i} onClick={() => open(r.path, r.line)} className="block w-full rounded px-1.5 py-1 text-left hover:bg-zinc-100 dark:hover:bg-zinc-800">
-                      <div className="truncate text-[11px] text-zinc-500">{r.path}:{r.line}</div>
+                    <button key={i} onClick={() => open(r.path, r.line)} className="block w-full rounded px-1.5 py-1 text-left hover:bg-neutral-100 dark:hover:bg-neutral-800">
+                      <div className="truncate text-[11px] text-neutral-500">{r.path}:{r.line}</div>
                       <div className="truncate font-mono text-[12px]">{r.text}</div>
                     </button>
                   ))}
@@ -249,17 +251,17 @@ export default function CodeEditor() {
               {side === 'ai' && (
                 <div className="space-y-2 p-1 text-[13px]">
                   {ai.status !== 'ready' && ai.status !== 'generating' ? (
-                    <Callout tone="info" action={<Button size="sm" onClick={() => navigate('/assistant')}>Load a model</Button>}>Load a local AI model in the AI Assistant to ask questions about your code. No code is sent anywhere.</Callout>
+                    <Callout tone="info" action={<Button size="sm" onClick={() => navigate('/assistant')}>Load a model</Button>}>Load a local AI model in the AI Assistant to have your code explained in plain words. No code is sent anywhere.</Callout>
                   ) : (
                     <>
-                      <p className="text-zinc-500">Ask about <strong>{active}</strong>:</p>
-                      <textarea className="w-full rounded-lg border border-zinc-200 bg-white p-2 text-[13px] dark:border-zinc-700 dark:bg-zinc-950" rows={3} value={aiQuestion} onChange={(e) => setAiQuestion(e.target.value)} />
+                      <p className="text-neutral-500">Ask about <strong>{active}</strong>:</p>
+                      <textarea className="w-full rounded-lg border border-neutral-200 bg-white p-2 text-[13px] dark:border-neutral-700 dark:bg-neutral-950" rows={3} value={aiQuestion} onChange={(e) => setAiQuestion(e.target.value)} />
                       <div className="flex gap-2">
                         <Button size="sm" variant="primary" loading={aiBusy} disabled={!active} onClick={() => void askAi()}>Ask</Button>
                         {aiBusy && <Button size="sm" onClick={() => aiAbort.current?.abort()}>Stop</Button>}
                       </div>
-                      {aiAnswer && <div className="rounded-lg bg-zinc-50 p-2 dark:bg-zinc-800"><Markdownish text={aiAnswer} /></div>}
-                      <p className="text-[11px] text-zinc-500">Small local models can be wrong. Review suggestions before applying them.</p>
+                      {aiAnswer && <div className="rounded-lg bg-neutral-50 p-2 dark:bg-neutral-800"><Markdownish text={aiAnswer} /></div>}
+                      <p className="text-[11px] text-neutral-500">The AI explains and points out problems in plain words; it does not write code. Small local models can be wrong.</p>
                     </>
                   )}
                 </div>
@@ -268,30 +270,30 @@ export default function CodeEditor() {
           </aside>
         )}
         <div className="flex min-w-0 flex-1 flex-col">
-          <div className="thin-scroll flex shrink-0 overflow-x-auto border-b border-zinc-200 bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-950" role="tablist">
+          <div className="thin-scroll flex shrink-0 overflow-x-auto border-b border-neutral-200 bg-neutral-50 dark:border-neutral-800 dark:bg-neutral-950" role="tablist">
             {tabs.map((t) => (
-              <div key={t} role="tab" aria-selected={active === t} className={cx('group flex shrink-0 items-center gap-1 border-r border-zinc-200 px-3 py-1.5 text-[12px] dark:border-zinc-800', active === t ? 'bg-white text-zinc-900 dark:bg-zinc-900 dark:text-zinc-100' : 'text-zinc-500')}>
+              <div key={t} role="tab" aria-selected={active === t} className={cx('group flex shrink-0 items-center gap-1 border-r border-neutral-200 px-3 py-1.5 text-[12px] dark:border-neutral-800', active === t ? 'bg-white text-neutral-900 dark:bg-neutral-900 dark:text-neutral-100' : 'text-neutral-500')}>
                 <button onClick={() => setActive(t)} className="max-w-[180px] truncate">{t.split('/').pop()}</button>
-                <button onClick={() => closeTab(t)} className="rounded p-0.5 opacity-60 hover:bg-zinc-200 hover:opacity-100 dark:hover:bg-zinc-700" aria-label={`Close ${t}`}><X className="h-3 w-3" /></button>
+                <button onClick={() => closeTab(t)} className="rounded p-0.5 opacity-60 hover:bg-neutral-200 hover:opacity-100 dark:hover:bg-neutral-700" aria-label={`Close ${t}`}><X className="h-3 w-3" /></button>
               </div>
             ))}
           </div>
           {active && files[active] !== undefined ? (
             <>
-              <div className="shrink-0 truncate border-b border-zinc-100 px-3 py-1 font-mono text-[11px] text-zinc-500 dark:border-zinc-800">{active}</div>
+              <div className="shrink-0 truncate border-b border-neutral-100 px-3 py-1 font-mono text-[11px] text-neutral-500 dark:border-neutral-800">{active}</div>
               <div className="min-h-0 flex-1">
                 <CodeMirror key={`${project.id}:${active}`} cacheKey={`${project.id}:${active}`} path={active} value={files[active]} onChange={(v) => edit(active, v)} dark={dark} handleRef={editor} />
               </div>
             </>
           ) : (
-            <div className="flex flex-1 items-center justify-center text-sm text-zinc-500">Select a file to edit.</div>
+            <div className="flex flex-1 items-center justify-center text-sm text-neutral-500">Select a file to edit.</div>
           )}
         </div>
       </div>
 
       <Modal open={newFile !== null} onClose={() => setNewFile(null)} title="New file" footer={<><Button onClick={() => setNewFile(null)}>Cancel</Button><Button variant="primary" onClick={addFile}>Create</Button></>}>
         <Input autoFocus value={newFile ?? ''} onChange={(e) => setNewFile(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && addFile()} placeholder="src/helpers.js" aria-label="File path" />
-        <p className="mt-2 text-[12px] text-zinc-500">Use “/” to create folders.</p>
+        <p className="mt-2 text-[12px] text-neutral-500">Use “/” to create folders.</p>
       </Modal>
       <Modal open={!!renameFrom} onClose={() => setRenameFrom(null)} title="Rename file" footer={<><Button onClick={() => setRenameFrom(null)}>Cancel</Button><Button variant="primary" onClick={doRename}>Rename</Button></>}>
         <Input autoFocus value={renameFrom?.to ?? ''} onChange={(e) => renameFrom && setRenameFrom({ ...renameFrom, to: e.target.value })} onKeyDown={(e) => e.key === 'Enter' && doRename()} aria-label="New path" />

@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">FlowGenesis</string>
-    <string name="title_activity_main">FlowGenesis</string>
-    <string name="package_name">com.flowgenesis.app</string>
-    <string name="custom_url_scheme">com.flowgenesis.app</string>
+    <string name="app_name">SketchFlow</string>
+    <string name="title_activity_main">SketchFlow</string>
+    <string name="package_name">com.sketchflow.app</string>
+    <string name="custom_url_scheme">com.sketchflow.app</string>
 </resources>

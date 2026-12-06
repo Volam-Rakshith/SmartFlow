@@ -40,6 +40,7 @@ class Unstructured extends Error {}
 
 export function buildProgram(wf: Workflow): Program {
   const warnings: string[] = [];
+  const todoSteps: string[] = [];
   const byId = new Map(wf.nodes.map((n) => [n.id, n]));
   const start = wf.nodes.find((n) => n.kind === 'start');
   if (!start) throw new Error('Workflow has no Start node.');
@@ -110,7 +111,7 @@ export function buildProgram(wf: Workflow): Program {
       case 'process':
         for (const line of splitLines(n.code || n.label)) {
           const st = parseStatement(line);
-          if (!st) { stmts.push({ t: 'todo', text: line }); if (line.trim()) warnings.push(`Process "${line}" is not a recognised statement — generated as a TODO.`); continue; }
+          if (!st) { stmts.push({ t: 'todo', text: line }); if (line.trim()) todoSteps.push(line.trim()); continue; }
           if (st.kind === 'assign') { noteExpr(st.expr, line); stmts.push({ t: 'assign', target: st.target, expr: st.expr }); }
           else if (st.kind === 'append') { noteExpr(st.expr, line); stmts.push({ t: 'append', list: st.list, expr: st.expr }); }
           else { st.args.forEach((a) => noteExpr(a, line)); if (!functions.has(st.name)) functions.set(st.name, { args: st.args.length, label: line }); stmts.push({ t: 'call', name: st.name, args: st.args, target: st.target }); }
@@ -123,7 +124,7 @@ export function buildProgram(wf: Workflow): Program {
           c.args.forEach((a) => noteExpr(a, n.label));
           if (!functions.has(c.name)) functions.set(c.name, { args: c.args.length, label: n.label });
           stmts.push({ t: 'call', name: c.name, args: c.args, target: c.target });
-        } else stmts.push({ t: 'todo', text: n.label });
+        } else { stmts.push({ t: 'todo', text: n.label }); todoSteps.push(n.label); }
         break;
       }
       default:
@@ -160,6 +161,11 @@ export function buildProgram(wf: Workflow): Program {
     mode = 'state-machine';
     warnings.push('The flowchart has jumps that cannot be expressed with plain if/while blocks, so a state machine was generated instead.');
     body = [machine(start.id, wf.nodes, succ, yesOf, noOf, nodeStmts, conds)];
+  }
+  const todos = [...new Set(todoSteps)];
+  if (todos.length) {
+    const sample = todos.slice(0, 2).map((t) => `“${t.length > 60 ? t.slice(0, 57) + '…' : t}”`).join(', ');
+    warnings.unshift(`${todos.length === 1 ? 'One flowchart step is' : `${todos.length} flowchart steps are`} written as a description (${sample}${todos.length > 2 ? ', …' : ''}), so the code has a TODO comment there. To get working code, open the Flowchart and rewrite ${todos.length === 1 ? 'it' : 'them'} as actions such as “set total = price * quantity”.`);
   }
   return { body, vars, functions, usesAsk, usesInput, mode, warnings: [...new Set(warnings)] };
 }

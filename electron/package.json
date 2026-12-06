@@ -1,16 +1,16 @@
 {
-  "name": "flowgenesis-desktop",
-  "productName": "FlowGenesis",
+  "name": "sketchflow-desktop",
+  "productName": "SketchFlow",
   "version": "0.1.0",
-  "description": "FlowGenesis desktop app (Electron shell around the web build).",
+  "description": "SketchFlow desktop app (Electron shell around the web build).",
   "main": "main.cjs",
   "private": true,
-  "author": "FlowGenesis",
+  "author": "SketchFlow",
   "license": "UNLICENSED",
   "scripts": {
     "prepare-app": "node scripts/copy-dist.cjs",
     "start": "npm run prepare-app && electron .",
-    "dist:win": "npm run prepare-app && electron-builder --win nsis portable --x64",
+    "dist:win": "npm run prepare-app && electron-builder --win --x64",
     "dist:dir": "npm run prepare-app && electron-builder --dir"
   },
   "devDependencies": {
@@ -18,34 +18,46 @@
     "electron-builder": "^25.1.8"
   },
   "build": {
-    "appId": "com.flowgenesis.desktop",
-    "productName": "FlowGenesis",
+    "appId": "com.sketchflow.desktop",
+    "productName": "SketchFlow",
     "directories": {
       "output": "release",
-      "buildResources": "build"
+      "buildResources": "assets"
     },
     "files": [
       "main.cjs",
       "preload.cjs",
       "app/**/*",
-      "package.json"
+      "package.json",
+      "assets/icon.png"
     ],
     "asar": true,
     "win": {
       "target": [
-        "nsis",
-        "portable"
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
       ],
-      "artifactName": "${productName}-${version}-${arch}-${target}.${ext}"
+      "icon": "assets/icon.ico"
     },
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "perMachine": false,
-      "createDesktopShortcut": true
+      "createDesktopShortcut": true,
+      "artifactName": "${productName}-${version}-Setup.${ext}"
     },
     "portable": {
-      "artifactName": "${productName}-${version}-portable.exe"
+      "artifactName": "${productName}-${version}-Portable.${ext}"
     }
   }
 }

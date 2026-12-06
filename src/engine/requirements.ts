@@ -178,7 +178,7 @@ function classifyAppType(t: string, domain?: Domain): AppType {
   if (/\b(complex|large|enterprise|scalable|type-?safe|many\s+pages|multi-?page\s+dashboard)\b/i.test(t)) return 'complex-frontend';
   if (/\b(static|portfolio|landing\s+page|brochure|personal\s+(?:website|site|page)|simple\s+(?:website|site|page)|informational)\b/i.test(t)) return 'static-site';
   if (domain) return domain.appType;
-  if (/\b(website|web\s*app|webpage|app|application|dashboard|interactive|manage|management|tracker|portal)\b/i.test(t)) return 'interactive-web';
+  if (/\b(website|web\s*app|webpage|app|application|dashboard|interactive|manage|management|tracker|portal|page|form|login|log-?in|sign-?up|register|screen)\b/i.test(t)) return 'interactive-web';
   return 'script';
 }
 

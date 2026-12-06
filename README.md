@@ -1,10 +1,12 @@
-# FlowGenesis
+# SketchFlow
 
-> Working name. Change it in one place: `VITE_APP_NAME` in `.env`, or the default in `src/config/branding.ts`.
+> *Sketch the flow. Get working software.* The name can be changed in one place: `VITE_APP_NAME` in `.env`, or the default in `src/config/branding.ts`. Logo files live in `public/brand/`.
 
-FlowGenesis is a visual software-development environment that runs entirely on your device. You describe an idea (or draw a flowchart, or photograph a hand-drawn one) and it takes you through these steps:
+SketchFlow is a visual software-development environment that runs entirely on your device. You describe an idea (or draw a flowchart, or photograph a hand-drawn one) and it takes you through these steps:
 
 **idea → requirements → technology choice → editable flowchart → generated source code → editing → testing → live preview → ZIP download**
+
+For websites and apps there is a second path: **idea → page-by-page interview (pages, content, every button and what it does, look) → visual builder with live preview → real working HTML/CSS/JS or React project**.
 
 The same code base ships as a **web app** (GitHub Pages), an **Android app** (Capacitor) and a **Windows app** (Electron).
 
@@ -12,12 +14,13 @@ The same code base ships as a **web app** (GitHub Pages), an **Android app** (Ca
 
 | Area | What you get |
 |---|---|
-| **AI Assistant** | Local LLM chat via WebLLM (WebGPU). *Quick AI* is Qwen2.5 0.5B (~278 MB) and *Advanced AI* is Qwen2.5 1.5B (~869 MB); other models are optional. Nothing downloads until you click. You see real progress and can cancel or retry. Models are cached and your preference is remembered. When no model is loaded, the app says so and never fakes a reply. |
+| **AI Assistant (planning guide)** | Guides you and turns the chat into a flowchart (“Make a flowchart”) or a page plan (“Plan pages”). It never writes code — replies are filtered so code blocks are removed; the code is generated from the flowchart or site plan. A new chat opens every time the app starts; earlier chats are in **History** (open, rename, delete). Local LLM chat via WebLLM (WebGPU). *Quick AI* is Qwen2.5 0.5B (~278 MB) and *Advanced AI* is Qwen2.5 1.5B (~869 MB); other models are optional. Nothing downloads until you click. You see real progress and can cancel or retry. Models are cached and your preference is remembered. When no model is loaded, the app says so and never fakes a reply. |
+| **Website & App Builder** | Page-by-page interview that works without AI: which pages, what is on each (banner, text, cards, gallery, FAQ, pricing, numbers, contact details, validated forms, managed lists), every button and its action (open a page, link, email, call, show a message, dark mode, scroll to top) and the look (theme, accent, font, menu top/bottom/side, corners). Every question has a suggestion and can be skipped. Then a visual editor with a live, working preview. Output: hash-routed multi-page site; forms validate (required, email, number), block bots and save to localStorage; lists support add, edit, delete and search; README lists every page and what each button does. |
 | **Requirement analysis** | A deterministic, rule-based analyser extracts features, data entities, reports and third-party services. It then recommends a stack (HTML/CSS/JS, React, React + TS, Node JS/TS, Python, Flask, Django) with a reason. You can override everything, and unsupported combinations are flagged. |
-| **Flowchart editor** | React Flow with 12 node types: Start, End, Input, Output, Process, Decision, Condition, Loop, Validation, Function, Subprocess and Connector. Also: drag and drop, connect, edit, delete, undo/redo, auto-layout, zoom and pan, touch support, and validation (unreachable nodes, missing branches, dead ends). Build a chart from plain-English text, and export it as PNG or SVG. |
+| **Flowchart editor** | React Flow with 12 node types: Start, End, Input, Output, Process, Decision, Condition, Loop, Validation, Function, Subprocess and Connector. Also: drag and drop, connect, edit, delete, undo/redo, auto-layout, zoom and pan, touch support, and validation (unreachable nodes, missing branches, dead ends). Build a chart from plain-English text, and export it as PNG or SVG. A one-line idea such as “make a calculator”, “BMI calculator”, “even or odd” or “number guessing game” uses one of 18 built-in starter recipes, so the program works straight away; other ideas (e.g. “portfolio website”) get no flowchart instead of a box full of TODOs. |
 | **Sketch2Code** | OpenCV.js finds shapes and arrows and Tesseract.js reads the text, entirely in the browser. The image is never uploaded. You always get a correction view (shape types, labels, connections, yes/no branches) before anything is created. |
 | **Code generation** | Flowchart IR → validation → deterministic templates. Every project is complete: README, manifests, setup steps, `.env.example`, `INTEGRATIONS.md`, and `docs/workflow.json` + `.svg`. Web stacks get CRUD screens for each entity, local persistence and reports. Flask and Django get models, forms, views, templates and CRUD. CLIs get menus and JSON storage. |
-| **Code editor** | CodeMirror 6 with a file tree (new, rename, delete), tabs, project-wide search, find/replace, regeneration with an edit-protection prompt, and an integrations panel. A local AI can review the open file if a model is loaded. |
+| **Code editor** | CodeMirror 6 with a file tree (new, rename, delete), tabs, project-wide search, find/replace, regeneration with an edit-protection prompt, and an integrations panel. A local AI can explain the open file in plain words (no code) if a model is loaded. |
 | **Preview & testing** | Web projects run in a sandboxed iframe (opaque origin), with device widths, a console and data reset. JS/TS CLIs run in an isolated worker with interactive stdin. Python runs via Pyodide in a worker. Workflow test cases (inputs → expected output) run in isolated workers. All of these have time limits. |
 | **Export** | Project ZIP (JSZip), project JSON backup, flowchart SVG, and deployment notes. |
 | **Integrations assistant** | Detects services such as email, payments, maps, auth and AI APIs. Shows official sign-up, docs and pricing links, setup steps and env-variable placeholders. Warns when a backend is required. Never generates fake keys. |
@@ -41,7 +44,7 @@ Requirements: Node.js 20+. Local AI needs a browser with WebGPU (recent Chrome o
 
 | Variable | Purpose |
 |---|---|
-| `VITE_APP_NAME` | Product name shown in the UI (default `FlowGenesis`). |
+| `VITE_APP_NAME` | Product name shown in the UI (default `SketchFlow`). |
 | `VITE_WEB3FORMS_ACCESS_KEY` | Web3Forms access key. Leave empty and the feedback form explains that sending isn't configured; drafts are still kept. |
 | `VITE_FEEDBACK_ENDPOINT` | Optional endpoint override (default `https://api.web3forms.com/submit`). |
 | `VITE_BASE` | Asset base path (default `./`, which works for GitHub Pages sub-paths together with the hash router). |
@@ -58,7 +61,7 @@ Note: on the free plan Web3Forms refuses requests from server/data-centre IPs (s
 
 ## Android (Capacitor)
 
-The `android/` project is already generated (`com.flowgenesis.app`, min SDK 24).
+The `android/` project is already generated (`com.sketchflow.app`, min SDK 24). The package changed from `com.flowgenesis.app`, so the new APK installs as a separate app.
 
 ```bash
 npm run build && npx cap sync android
@@ -81,7 +84,7 @@ npm run build
 cd electron
 npm install
 npm start               # run the desktop app
-npm run dist:win        # → electron/release/FlowGenesis-*-x64-nsis.exe and *-portable.exe
+npm run dist:win        # → electron/release/SketchFlow-<version>-Setup.exe and SketchFlow-<version>-Portable.exe
 ```
 
 `.github/workflows/windows.yml` builds the installer and the portable EXE on `windows-latest`. Builds are unsigned unless you add `CSC_LINK` / `CSC_KEY_PASSWORD`.
@@ -104,10 +107,11 @@ Desktop security:
 
 ## Tests
 
-`npm test` runs Vitest (36 tests):
+`npm test` runs Vitest (60 tests):
 
 - Engine: IR, expressions, NL→flowchart, validation and layout.
 - Generators: all 8 stacks produce complete projects, every JS/TS/JSX/JSON file parses, and all Python files `py_compile`. The generated Django app passes create/edit/delete through the test client. The generated Python CLI runs with piped input; the JS and TS CLIs run inside the in-app console runtime (add a record, save it); and the React bundle builds for the preview.
+- Starter recipes and idea detection: each of the 18 built-in recipes builds a warning-free flowchart whose generated code runs with scripted input; app ideas never become TODO-only flowcharts.
 - Feedback window logic: quota detection, no lock on network/key/429 errors, month rollover, back-off and spam guards.
 - Project import sanitisation and IndexedDB persistence.
 
@@ -119,16 +123,17 @@ See `docs/TESTING.md` for what was verified manually in a real browser, and what
 src/
   engine/        IR, expression parser, NL→flow, validation, layout, requirements, stacks, integrations
   engine/codegen deterministic project generators for 8 stacks
+  engine/site    website/app plan model, page-by-page interview parsing, HTML and React site generators
   ai/            WebLLM engine (Web Worker), device detection, assistant prompts
   run/           sandboxed runners: preview bundler, JS/Python console workers, workflow tests
   sketch/        OpenCV.js + Tesseract.js recognition
   feedback/      Web3Forms service with monthly window logic
   evolve/        opt-in anonymous usage statistics
-  pages/         the 12 screens; components/ shared UI
+  pages/         the 13 screens; components/ shared UI (site/ = builder, Loading.tsx = loading ticker + mini-game)
   platform/      web / Android / Electron adapters
-electron/        desktop shell (main, preload, builder config)
+electron/        desktop shell (main, preload, builder config, assets/ = app icons)
 android/         Capacitor Android project
-public/          preview host page, vendored React UMD for previews, icon
+public/          preview host page, vendored React UMD for previews, brand/ (logo + icons), splash.css
 ```
 
 ## Honest limitations
@@ -136,5 +141,6 @@ public/          preview host page, vendored React UMD for previews, icon
 - Generated code is a strong starting point, not a guaranteed finished product. Review it before production use.
 - Small local models make mistakes. The analyser and code generator are deterministic and do not depend on AI.
 - Sketch recognition is approximate. It works best with dark lines on white paper and closed shapes, and it can misread symbols (for example `≥` as `=`). Always check the correction view.
+- Websites from the builder save form submissions and list data in the visitor's browser (localStorage). To receive submissions by email or share data between devices, connect a form service or a backend (the generated README explains how).
 - Flask and Django apps need a Python server, so they cannot run in the in-app preview (their workflow logic can still be tested).
 - Python console input uses *replay* (the program re-runs with all inputs so far), because true blocking stdin needs cross-origin isolation, which GitHub Pages can't provide. Generated programs are deterministic, so this is invisible for them.

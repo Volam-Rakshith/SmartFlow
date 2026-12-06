@@ -13,10 +13,10 @@ import { NODE_KINDS, KIND_INFO, isBranching, normaliseBranch, coerceWorkflow } f
 import { autoLayout, NODE_H, NODE_W } from '../engine/layout';
 import { validateWorkflow } from '../engine/validate';
 import type { Issue } from '../engine/validate';
-import { textToWorkflow } from '../engine/nlToFlow';
+import { planFlow } from '../engine/flowPlan';
 import { workflowToSvg } from '../engine/svgExport';
 import { parseCondition, parseStatement } from '../engine/expr';
-import { FlowNode, KIND_COLOR } from '../components/flow/FlowNode';
+import { FlowNode, NODE_GREY } from '../components/flow/FlowNode';
 import type { FlowNodeType } from '../components/flow/FlowNode';
 import { Badge, Button, Callout, Field, Input, Modal, Select, Textarea } from '../components/ui';
 import { cx, uid, errorMessage } from '../lib/utils';
@@ -48,7 +48,7 @@ function toRfEdges(wf: Workflow, selected: Set<string>): Edge[] {
       label: branching ? (br ? BRANCH_LABEL[br] : '?') : e.label,
       type: 'smoothstep',
       markerEnd: { type: MarkerType.ArrowClosed, width: 18, height: 18 },
-      style: { strokeWidth: 1.6, stroke: br === 'yes' ? '#10b981' : br === 'no' ? '#ef4444' : undefined },
+      style: { strokeWidth: 1.6, strokeDasharray: br === 'no' ? '5 4' : undefined },
       labelStyle: { fontSize: 11, fontWeight: 600 },
     };
   });
@@ -237,12 +237,18 @@ function Editor() {
         const steps = extractSteps(await chatComplete(stepsPrompt(nlText), { temperature: 0.2, maxTokens: 500 }));
         if (steps) { text = steps; setNlText(steps); }
       }
-      const r = textToWorkflow(text);
+      const plan = planFlow(text);
+      if (plan.kind === 'idea') {
+        toast({ kind: 'warning', text: 'That reads like an app idea rather than steps, so there is nothing to draw yet. Write the steps instead, e.g. “Ask for the price. If price > 100, print Discount. Otherwise print No discount.”' }, 9000);
+        return;
+      }
+      const r = plan.result;
       if (!r.workflow.nodes.length) { toast({ kind: 'warning', text: 'No steps were recognised. Try one step per line.' }); return; }
       commit(r.workflow);
       setNlWarnings(r.warnings);
       setTimeout(() => rf.fitView({ padding: 0.2, duration: 300, maxZoom: 1.1 }), 50);
-      toast({ kind: 'success', text: `Created ${r.workflow.nodes.length} nodes from ${r.steps} steps. Undo is available.` });
+      if (plan.kind === 'recipe') { setNlText(plan.recipe.steps); toast({ kind: 'success', text: `Built the “${plan.recipe.title}” flowchart from the built-in recipe. Its steps are in the text box so you can change them. Undo is available.` }, 7000); }
+      else toast({ kind: 'success', text: `Created ${r.workflow.nodes.length} nodes from ${r.steps} steps.${plan.droppedIdea ? ' The idea sentence was skipped.' : ''} Undo is available.` });
       track('feature', useAiModel ? 'flow.from-text-ai' : 'flow.from-text');
     } catch (e) {
       toast({ kind: 'error', text: errorMessage(e) });
@@ -299,9 +305,9 @@ function Editor() {
 
   const Panel = (
     <div className="flex h-full flex-col">
-      <div className="flex items-center gap-1 border-b border-zinc-200 p-1.5 dark:border-zinc-800">
+      <div className="flex items-center gap-1 border-b border-neutral-200 p-1.5 dark:border-neutral-800">
         {([['inspect', 'Properties'], ['issues', `Check (${errors.length})`], ['text', 'From text']] as const).map(([id, label]) => (
-          <button key={id} onClick={() => setPanel(id)} className={cx('rounded-md px-2.5 py-1 text-[12px] font-medium', panel === id ? 'bg-zinc-100 dark:bg-zinc-800' : 'text-zinc-500')}>{label}</button>
+          <button key={id} onClick={() => setPanel(id)} className={cx('rounded-md px-2.5 py-1 text-[12px] font-medium', panel === id ? 'bg-neutral-100 dark:bg-neutral-800' : 'text-neutral-500')}>{label}</button>
         ))}
         <Button variant="ghost" size="icon" className="ml-auto h-7 w-7" onClick={() => setPanel(null)} aria-label="Close panel"><X className="h-4 w-4" /></Button>
       </div>
@@ -321,13 +327,13 @@ function Editor() {
                 <Input id={id} className="font-mono text-[12px]" value={selNode.code ?? ''} maxLength={300} onChange={(e) => updateNode(selNode.id, { code: e.target.value || undefined }, `code-${selNode.id}`)} placeholder={selNode.kind === 'process' ? 'total = total + price' : ''} />
               )}</Field>
             )}
-            {codeHint && <p className={cx('text-[12px]', codeHint.ok ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400')}>{codeHint.text}</p>}
+            {codeHint && <p className={cx('text-[12px]', codeHint.ok ? 'text-neutral-700 dark:text-neutral-400' : 'text-amber-700 dark:text-amber-400')}>{codeHint.text}</p>}
             {validation.issues.filter((i) => i.nodeId === selNode.id).map((i, k) => <Callout key={k} tone={i.severity === 'error' ? 'error' : i.severity === 'warning' ? 'warning' : 'info'}>{i.message}</Callout>)}
             <Button variant="danger" size="sm" icon={<Trash2 className="h-3.5 w-3.5" />} onClick={deleteSelected}>Delete node</Button>
           </>
         ) : selEdge ? (
           <>
-            <p className="text-zinc-500">Connection from “{wf.nodes.find((n) => n.id === selEdge.source)?.label || 'node'}” to “{wf.nodes.find((n) => n.id === selEdge.target)?.label || 'node'}”.</p>
+            <p className="text-neutral-500">Connection from “{wf.nodes.find((n) => n.id === selEdge.source)?.label || 'node'}” to “{wf.nodes.find((n) => n.id === selEdge.target)?.label || 'node'}”.</p>
             {isBranching(wf.nodes.find((n) => n.id === selEdge.source)?.kind ?? 'process') && (
               <Field label="Branch">{(id) => (
                 <Select id={id} value={normaliseBranch(selEdge.label) ?? 'yes'} onChange={(e) => commit({ ...wf, edges: wf.edges.map((x) => (x.id === selEdge.id ? { ...x, label: e.target.value } : x)) })}>
@@ -339,7 +345,7 @@ function Editor() {
             <Button variant="danger" size="sm" icon={<Trash2 className="h-3.5 w-3.5" />} onClick={deleteSelected}>Delete connection</Button>
           </>
         ) : (
-          <div className="space-y-2 text-zinc-500">
+          <div className="space-y-2 text-neutral-500">
             <p>Select a node or connection to edit it.</p>
             <ul className="list-disc space-y-1 pl-4 text-[12px]">
               <li>Add nodes from the toolbar (or drag them onto the canvas).</li>
@@ -358,8 +364,8 @@ function Editor() {
               <ul className="space-y-1.5">
                 {[...errors, ...warnings].map((i, k) => (
                   <li key={k}>
-                    <button onClick={() => focusNode(i.nodeId)} className="flex w-full items-start gap-2 rounded-md p-1.5 text-left hover:bg-zinc-50 dark:hover:bg-zinc-800">
-                      {i.severity === 'error' ? <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-red-500" /> : <AlertTriangle className={cx('mt-0.5 h-3.5 w-3.5 shrink-0', i.severity === 'warning' ? 'text-amber-500' : 'text-sky-500')} />}
+                    <button onClick={() => focusNode(i.nodeId)} className="flex w-full items-start gap-2 rounded-md p-1.5 text-left hover:bg-neutral-50 dark:hover:bg-neutral-800">
+                      {i.severity === 'error' ? <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-red-500" /> : <AlertTriangle className={cx('mt-0.5 h-3.5 w-3.5 shrink-0', i.severity === 'warning' ? 'text-amber-500' : 'text-neutral-500')} />}
                       <span>{i.message}</span>
                     </button>
                   </li>
@@ -370,13 +376,13 @@ function Editor() {
         )}
         {panel === 'text' && (
           <>
-            <p className="text-zinc-500">Describe the process, ideally one step per line. Supports “if … / otherwise”, “while …”, “repeat 5 times”, “for each … in …”, “validate …” and “go back to step N”.</p>
+            <p className="text-neutral-500">Describe the process, ideally one step per line. Supports “if … / otherwise”, “while …”, “repeat 5 times”, “for each … in …”, “validate …” and “go back to step N”.</p>
             <Textarea rows={9} value={nlText} onChange={(e) => setNlText(e.target.value)} placeholder={'1. Start\n2. Read marks\n3. If marks >= 40\n   Display "Pass"\n4. Otherwise\n   Display "Fail"\n5. End'} className="font-mono text-[12px]" />
             <div className="flex flex-wrap gap-2">
               <Button size="sm" variant="primary" icon={<Wand2 className="h-3.5 w-3.5" />} loading={nlBusy} disabled={!nlText.trim()} onClick={() => void fromText(false)}>Build flowchart</Button>
               <Button size="sm" icon={<Sparkles className="h-3.5 w-3.5" />} disabled={!nlText.trim() || nlBusy || !(ai.status === 'ready')} onClick={() => void fromText(true)} title={ai.status === 'ready' ? 'Let the local AI model outline the steps first' : 'Load an AI model in the AI Assistant to use this'}>Outline with AI first</Button>
             </div>
-            <p className="text-[12px] text-zinc-500">This replaces the current flowchart (you can undo).</p>
+            <p className="text-[12px] text-neutral-500">This replaces the current flowchart (you can undo).</p>
             {nlWarnings.map((w, k) => <Callout key={k} tone="warning">{w}</Callout>)}
           </>
         )}
@@ -386,8 +392,14 @@ function Editor() {
 
   return (
     <div className="flex h-full flex-col">
+      {project.site && (
+        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-neutral-200 bg-neutral-50 px-3 py-1.5 text-[12px] dark:border-neutral-800 dark:bg-neutral-900">
+          <span>This project’s code comes from its page-by-page site plan. Use this flowchart to plan logic; edit pages and buttons in the builder.</span>
+          <button className="font-semibold underline" onClick={() => navigate('/site')}>Open Website & App Builder</button>
+        </div>
+      )}
       {/* Toolbar */}
-      <div className="flex shrink-0 items-center gap-1 overflow-x-auto border-b border-zinc-200 bg-white px-2 py-1.5 dark:border-zinc-800 dark:bg-zinc-900">
+      <div className="flex shrink-0 items-center gap-1 overflow-x-auto border-b border-neutral-200 bg-white px-2 py-1.5 dark:border-neutral-800 dark:bg-neutral-900">
         <div className="flex items-center gap-1" role="toolbar" aria-label="Add node">
           {NODE_KINDS.map((k) => (
             <button
@@ -396,23 +408,23 @@ function Editor() {
               onDragStart={(e) => { e.dataTransfer.setData('application/x-fg-kind', k); e.dataTransfer.effectAllowed = 'move'; }}
               onClick={() => addNode(k)}
               title={`${KIND_INFO[k].title}: ${KIND_INFO[k].hint}. Click to add or drag onto the canvas.`}
-              className="flex shrink-0 items-center gap-1 rounded-md border border-zinc-200 px-2 py-1 text-[12px] font-medium hover:bg-zinc-50 dark:border-zinc-700 dark:hover:bg-zinc-800"
+              className="flex shrink-0 items-center gap-1 rounded-md border border-neutral-200 px-2 py-1 text-[12px] font-medium hover:bg-neutral-50 dark:border-neutral-700 dark:hover:bg-neutral-800"
             >
-              <span className="h-2.5 w-2.5 rounded-sm" style={{ background: KIND_COLOR[k] }} />{KIND_INFO[k].title}
+              <span className="h-2.5 w-2.5 rounded-sm border border-current" />{KIND_INFO[k].title}
             </button>
           ))}
         </div>
       </div>
-      <div className="flex shrink-0 items-center gap-1 overflow-x-auto border-b border-zinc-200 bg-white px-2 py-1 dark:border-zinc-800 dark:bg-zinc-900">
+      <div className="flex shrink-0 items-center gap-1 overflow-x-auto border-b border-neutral-200 bg-white px-2 py-1 dark:border-neutral-800 dark:bg-neutral-900">
         <Button size="sm" variant="ghost" icon={<Undo2 className="h-4 w-4" />} onClick={undo} disabled={!past.current.length} aria-label="Undo" title="Undo (Ctrl+Z)" />
         <Button size="sm" variant="ghost" icon={<Redo2 className="h-4 w-4" />} onClick={redo} disabled={!future.current.length} aria-label="Redo" title="Redo (Ctrl+Y)" />
         <Button size="sm" variant="ghost" icon={<Trash2 className="h-4 w-4" />} onClick={deleteSelected} disabled={!selection.nodes.length && !selection.edges.length} aria-label="Delete selected" title="Delete selected" />
-        <span className="mx-1 h-5 w-px bg-zinc-200 dark:bg-zinc-700" />
+        <span className="mx-1 h-5 w-px bg-neutral-200 dark:bg-neutral-700" />
         <Button size="sm" variant="ghost" icon={<LayoutGrid className="h-4 w-4" />} onClick={layout} disabled={!wf.nodes.length}>Auto-layout</Button>
         <Button size="sm" variant="ghost" icon={<Maximize className="h-4 w-4" />} onClick={() => rf.fitView({ padding: 0.2, duration: 300, maxZoom: 1.1 })} aria-label="Fit to screen" title="Fit to screen" />
-        <Button size="sm" variant="ghost" icon={errors.length ? <AlertTriangle className="h-4 w-4 text-red-500" /> : <CheckCircle2 className="h-4 w-4 text-emerald-600" />} onClick={() => setPanel('issues')}>{errors.length ? `${errors.length} error${errors.length > 1 ? 's' : ''}` : 'Valid'}</Button>
+        <Button size="sm" variant="ghost" icon={errors.length ? <AlertTriangle className="h-4 w-4 text-red-500" /> : <CheckCircle2 className="h-4 w-4 text-neutral-900 dark:text-neutral-100" />} onClick={() => setPanel('issues')}>{errors.length ? `${errors.length} error${errors.length > 1 ? 's' : ''}` : 'Valid'}</Button>
         <Button size="sm" variant="ghost" icon={<Wand2 className="h-4 w-4" />} onClick={() => setPanel('text')}>From text</Button>
-        <span className="mx-1 h-5 w-px bg-zinc-200 dark:bg-zinc-700" />
+        <span className="mx-1 h-5 w-px bg-neutral-200 dark:bg-neutral-700" />
         <Button size="sm" variant="ghost" icon={<ImageIcon className="h-4 w-4" />} onClick={() => void exportPng()} disabled={!wf.nodes.length}>PNG</Button>
         <Button size="sm" variant="ghost" icon={<Download className="h-4 w-4" />} onClick={() => void exportSvg()} disabled={!wf.nodes.length}>SVG</Button>
         <div className="ml-auto flex items-center gap-1 pl-2">
@@ -446,13 +458,13 @@ function Editor() {
           >
             <Background gap={20} size={1} />
             <Controls showInteractive={false} />
-            <MiniMap pannable zoomable className="!hidden sm:!block" nodeColor={(n) => KIND_COLOR[(n.data as { kind: NodeKind }).kind] ?? '#999'} />
+            <MiniMap pannable zoomable className="!hidden sm:!block" nodeColor={() => NODE_GREY} />
           </ReactFlow>
           {wf.nodes.length === 0 && (
             <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-6">
-              <div className="pointer-events-auto max-w-sm rounded-xl border border-zinc-200 bg-white p-4 text-center shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
+              <div className="pointer-events-auto max-w-sm rounded-xl border border-neutral-200 bg-white p-4 text-center shadow-sm dark:border-neutral-800 dark:bg-neutral-900">
                 <div className="text-sm font-semibold">Empty flowchart</div>
-                <p className="mt-1 text-[13px] text-zinc-500">Add a Start node from the toolbar, or describe the process in words.</p>
+                <p className="mt-1 text-[13px] text-neutral-500">Add a Start node from the toolbar, or describe the process in words.</p>
                 <div className="mt-3 flex justify-center gap-2">
                   <Button size="sm" icon={<Plus className="h-3.5 w-3.5" />} onClick={() => addNode('start')}>Add Start</Button>
                   <Button size="sm" variant="primary" icon={<Wand2 className="h-3.5 w-3.5" />} onClick={() => setPanel('text')}>From text</Button>
@@ -466,8 +478,8 @@ function Editor() {
         </div>
         {panel && (
           <>
-            <aside className="hidden w-80 shrink-0 border-l border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900 lg:block">{Panel}</aside>
-            <div className="absolute inset-x-0 bottom-0 z-20 h-[55%] rounded-t-2xl border-t border-zinc-200 bg-white shadow-2xl dark:border-zinc-800 dark:bg-zinc-900 lg:hidden">{Panel}</div>
+            <aside className="hidden w-80 shrink-0 border-l border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900 lg:block">{Panel}</aside>
+            <div className="absolute inset-x-0 bottom-0 z-20 h-[55%] rounded-t-2xl border-t border-neutral-200 bg-white shadow-2xl dark:border-neutral-800 dark:bg-neutral-900 lg:hidden">{Panel}</div>
           </>
         )}
       </div>

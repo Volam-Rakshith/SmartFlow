@@ -1,47 +1,63 @@
-import { useEffect, useRef, useState } from 'react';
-import { Bot, ChevronDown, ChevronUp, Info, Send, Square, Trash2, User } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Bot, ChevronDown, ChevronUp, History, Info, LayoutTemplate, MessageSquarePlus, Pencil, Send, Square, Trash2, User, Workflow } from 'lucide-react';
 import { useAi, chatComplete, isModelReady } from '../ai/engine';
-import { rulesReply, toModelMessages, userText } from '../ai/assistant';
+import { rulesReply, stripCode, toModelMessages, userText, cardFromAnalysis } from '../ai/assistant';
 import { analyse } from '../engine/requirements';
-import { cardFromAnalysis } from '../ai/assistant';
+import { wantsSiteOrApp } from '../engine/site/suggest';
 import { AiModelPanel } from '../components/AiModelPanel';
 import { PlanEditor } from '../components/PlanEditor';
 import { Markdownish } from '../components/Markdownish';
-import { Button, Card, Textarea } from '../components/ui';
-import { dbGet, dbPut } from '../lib/db';
-import type { ChatMessage, Conversation } from '../lib/types';
-import { cx, uid, errorMessage } from '../lib/utils';
+import { Button, Card, Input, Modal, Textarea } from '../components/ui';
+import type { ChatMessage } from '../lib/types';
+import { cx, uid, errorMessage, timeAgo } from '../lib/utils';
 import { modelById } from '../ai/models';
 import { track } from '../evolve/stats';
+import { deleteChat, listChats, loadChat, renameChat, saveChat, sessionChatId, setSessionChatId, startNewSessionChat } from '../lib/chats';
+import type { ChatSummary } from '../lib/chats';
+import { createFlowFromChat } from '../lib/chatFlow';
+import { navigate } from '../lib/router';
+import { useApp } from '../store/app';
 
-const CONV_ID = 'assistant';
 const EXAMPLES = [
-  'Create a student management system with attendance, marks and reports.',
-  'A Python program that asks for exam marks, calculates the average and says pass or fail.',
-  'A simple website for my bakery with a menu and contact form.',
-  'Track my monthly expenses and income with a summary.',
+  'A website for my bakery with a menu, gallery and contact form.',
+  'An app to track my monthly expenses and income.',
+  'A program that asks for exam marks, calculates the average and says pass or fail.',
+  'Help me plan a student management system with attendance and marks.',
 ];
 
 export default function Assistant() {
   const ai = useAi();
+  const toast = useApp((s) => s.toast);
+  const [chatId, setChatId] = useState(sessionChatId);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
-  const [showModel, setShowModel] = useState(!isModelReady());
+  const [flowBusy, setFlowBusy] = useState<string | null>(null);
+  const [showModel, setShowModel] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [chats, setChats] = useState<ChatSummary[]>([]);
+  const [renaming, setRenaming] = useState<{ id: string; title: string } | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
-  const loaded = useRef(false);
+  const loadedFor = useRef<string | null>(null);
 
+  // Load the open chat (a brand-new session chat is simply empty).
   useEffect(() => {
-    void dbGet<Conversation>('conversations', CONV_ID).then((c) => { if (c?.messages) setMessages(c.messages.slice(-100)); loaded.current = true; }).catch(() => { loaded.current = true; });
-  }, []);
+    loadedFor.current = null;
+    let cancelled = false;
+    void loadChat(chatId).then((c) => { if (!cancelled) { setMessages(c?.messages ?? []); loadedFor.current = chatId; } }).catch(() => { loadedFor.current = chatId; });
+    return () => { cancelled = true; };
+  }, [chatId]);
   useEffect(() => {
-    if (!loaded.current) return;
-    const t = setTimeout(() => { void dbPut<Conversation>('conversations', { id: CONV_ID, messages: messages.slice(-100), updatedAt: Date.now() }).catch(() => {}); }, 400);
+    if (loadedFor.current !== chatId) return;
+    const t = setTimeout(() => { void saveChat(chatId, messages).catch(() => {}); }, 400);
     return () => clearTimeout(t);
-  }, [messages]);
+  }, [messages, chatId]);
   useEffect(() => { listRef.current?.scrollTo({ top: listRef.current.scrollHeight }); }, [messages]);
   useEffect(() => { if (ai.status === 'ready') setShowModel(false); }, [ai.status]);
+
+  const refreshChats = useCallback(() => { void listChats().then(setChats).catch(() => setChats([])); }, []);
+  useEffect(() => { if (historyOpen) refreshChats(); }, [historyOpen, refreshChats]);
 
   const send = async (textIn?: string) => {
     const text = (textIn ?? input).trim();
@@ -61,9 +77,9 @@ export default function Assistant() {
         const ctrl = new AbortController();
         abortRef.current = ctrl;
         try {
-          const full = await chatComplete(toModelMessages(history, analysis), { signal: ctrl.signal, onToken: (t) => setMessages((m) => m.map((x) => (x.id === id ? { ...x, content: t } : x))) });
-          const card = analysis.enoughInfo ? cardFromAnalysis(analysis) : undefined;
-          setMessages((m) => m.map((x) => (x.id === id ? { ...x, content: full.trim() || '(The model returned an empty response.)', card } : x)));
+          const full = await chatComplete(toModelMessages(history, analysis), { signal: ctrl.signal, onToken: (t) => setMessages((m) => m.map((x) => (x.id === id ? { ...x, content: stripCode(t) } : x))) });
+          const card = analysis.enoughInfo && !wantsSiteOrApp(analysis.text, analysis) ? cardFromAnalysis(analysis) : undefined;
+          setMessages((m) => m.map((x) => (x.id === id ? { ...x, content: stripCode(full) || '(The model returned an empty response.)', card } : x)));
         } catch (e) {
           setMessages((m) => m.map((x) => (x.id === id ? { ...x, content: `The AI model failed: ${errorMessage(e)}`, error: true } : x)));
         } finally {
@@ -72,28 +88,56 @@ export default function Assistant() {
       } else {
         track('feature', 'assistant.rules');
         const r = rulesReply(history);
-        setMessages((m) => [...m, { id: uid('m'), role: 'assistant', content: r.content, at: Date.now(), source: 'rules', card: r.card }]);
+        const card = r.card && !wantsSiteOrApp(r.analysis.text, r.analysis) ? r.card : undefined;
+        setMessages((m) => [...m, { id: uid('m'), role: 'assistant', content: r.content, at: Date.now(), source: 'rules', card }]);
       }
     } finally {
       setBusy(false);
     }
   };
 
-  const clear = () => { abortRef.current?.abort(); setMessages([]); };
+  const newChat = () => { abortRef.current?.abort(); setChatId(startNewSessionChat()); setMessages([]); setHistoryOpen(false); };
+  const openChat = (id: string) => { abortRef.current?.abort(); setSessionChatId(id); setChatId(id); setHistoryOpen(false); };
+  const removeChat = async (id: string) => {
+    await deleteChat(id).catch(() => {});
+    if (id === chatId) { setChatId(startNewSessionChat()); setMessages([]); }
+    refreshChats();
+  };
+
+  const makeFlow = async () => {
+    setFlowBusy('Reading the chat…');
+    try {
+      const r = await createFlowFromChat(messages, setFlowBusy);
+      if (r.ok) { toast({ kind: 'success', text: r.note }); track('feature', 'assistant.flowchart'); navigate('/flow'); }
+      else setMessages((m) => [...m, { id: uid('m'), role: 'assistant', content: r.message, at: Date.now(), source: 'rules' }]);
+    } catch (e) {
+      toast({ kind: 'error', text: `Could not make the flowchart: ${errorMessage(e)}` });
+    } finally {
+      setFlowBusy(null);
+    }
+  };
+
   const lastCardId = [...messages].reverse().find((m) => m.card)?.id;
+  const lastAssistantId = [...messages].reverse().find((m) => m.role === 'assistant')?.id;
+  const ideaText = userText(messages);
+  const isSite = ideaText ? wantsSiteOrApp(ideaText) : false;
 
   return (
     <div className="flex h-[calc(100dvh-12rem)] min-h-[480px] flex-col gap-3 md:h-[calc(100dvh-7.5rem)]">
       <Card className="shrink-0">
-        <button onClick={() => setShowModel((v) => !v)} className="flex w-full items-center gap-2 px-4 py-3 text-left">
-          <Bot className="h-4 w-4 text-zinc-500" />
-          <span className="text-sm font-semibold">AI model</span>
-          <span className="truncate text-[13px] text-zinc-500">
-            {ai.status === 'ready' || ai.status === 'generating' ? `${modelById(ai.modelId ?? '')?.name ?? ai.modelId} loaded` : ai.status === 'loading' ? `Loading… ${ai.progress !== null ? Math.round(ai.progress * 100) + '%' : ''}` : 'Not loaded — using the built-in assistant'}
-          </span>
-          <span className="ml-auto">{showModel ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}</span>
-        </button>
-        {showModel && <div className="border-t border-zinc-100 p-4 dark:border-zinc-800"><AiModelPanel /></div>}
+        <div className="flex items-center gap-1 px-2 py-1.5">
+          <button onClick={() => setShowModel((v) => !v)} className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1.5 text-left" aria-expanded={showModel}>
+            <Bot className="h-4 w-4 shrink-0 text-neutral-500" />
+            <span className="text-sm font-semibold">AI model</span>
+            <span className="truncate text-[13px] text-neutral-500">
+              {ai.status === 'ready' || ai.status === 'generating' ? `${modelById(ai.modelId ?? '')?.name ?? ai.modelId} loaded` : ai.status === 'loading' ? `Loading… ${ai.progress !== null ? Math.round(ai.progress * 100) + '%' : ''}` : 'Not loaded — built-in guide'}
+            </span>
+            <span className="ml-auto">{showModel ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}</span>
+          </button>
+          <Button size="sm" variant="ghost" icon={<History className="h-4 w-4" />} onClick={() => setHistoryOpen(true)} aria-label="Chat history"><span className="hidden sm:inline">History</span></Button>
+          <Button size="sm" variant="ghost" icon={<MessageSquarePlus className="h-4 w-4" />} onClick={newChat} aria-label="New chat"><span className="hidden sm:inline">New chat</span></Button>
+        </div>
+        {showModel && <div className="border-t border-neutral-100 p-4 dark:border-neutral-800"><AiModelPanel /></div>}
       </Card>
 
       <Card className="flex min-h-0 flex-1 flex-col">
@@ -101,24 +145,30 @@ export default function Assistant() {
           {messages.length === 0 && (
             <div className="mx-auto max-w-xl py-6 text-center">
               <h1 className="text-lg font-semibold">What would you like to build?</h1>
-              <p className="mt-1 text-[13px] text-zinc-500">Describe your idea in plain language. I'll ask questions, recommend a technology and create the project.</p>
+              <p className="mt-1 text-[13px] text-neutral-500">I’m your planning guide: I help you think it through, turn it into a flowchart, and plan websites page by page. I don’t write code — the code is generated from your flowchart or site plan.</p>
               <div className="mt-4 grid gap-2 text-left sm:grid-cols-2">
-                {EXAMPLES.map((e) => <button key={e} onClick={() => void send(e)} className="rounded-lg border border-zinc-200 px-3 py-2 text-[13px] text-zinc-700 hover:bg-zinc-50 dark:border-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-800">{e}</button>)}
+                {EXAMPLES.map((e) => <button key={e} onClick={() => void send(e)} className="rounded-lg border border-neutral-200 px-3 py-2 text-[13px] text-neutral-700 hover:bg-neutral-50 dark:border-neutral-800 dark:text-neutral-300 dark:hover:bg-neutral-800">{e}</button>)}
               </div>
             </div>
           )}
           {messages.map((m) => (
             <div key={m.id} className={cx('flex gap-2.5', m.role === 'user' && 'flex-row-reverse')}>
-              <div className={cx('mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full', m.role === 'user' ? 'bg-accent-600 text-white' : 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300')}>
+              <div className={cx('mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full', m.role === 'user' ? 'bg-accent-600 text-on-accent' : 'bg-neutral-100 text-neutral-600 dark:bg-neutral-800 dark:text-neutral-300')}>
                 {m.role === 'user' ? <User className="h-3.5 w-3.5" /> : <Bot className="h-3.5 w-3.5" />}
               </div>
               <div className={cx('min-w-0 max-w-[85%] space-y-2', m.role === 'user' && 'items-end')}>
-                <div className={cx('rounded-xl px-3 py-2 text-[14px]', m.role === 'user' ? 'bg-accent-600 text-white' : m.error ? 'border border-red-200 bg-red-50 text-red-900 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200' : 'bg-zinc-100 dark:bg-zinc-800')}>
-                  {m.content ? <Markdownish text={m.content} /> : <span className="inline-flex gap-1"><span className="typing-dot">●</span><span className="typing-dot [animation-delay:.2s]">●</span><span className="typing-dot [animation-delay:.4s]">●</span></span>}
+                <div className={cx('rounded-xl px-3 py-2 text-[14px]', m.role === 'user' ? 'bg-accent-600 text-on-accent' : m.error ? 'border border-red-200 bg-red-50 text-red-900 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200' : 'bg-neutral-100 dark:bg-neutral-800')}>
+                  {m.content ? <Markdownish text={m.content} /> : <span className="inline-flex gap-1" aria-label="Thinking"><span className="typing-dot">●</span><span className="typing-dot [animation-delay:.2s]">●</span><span className="typing-dot [animation-delay:.4s]">●</span></span>}
                 </div>
                 {m.role === 'assistant' && (
-                  <div className="flex items-center gap-1 text-[11px] text-zinc-500">
-                    {m.source === 'ai' ? <>AI · {m.model} (local)</> : <><Info className="h-3 w-3" /> Built-in assistant (rule-based, no AI model)</>}
+                  <div className="flex items-center gap-1 text-[11px] text-neutral-500">
+                    {m.source === 'ai' ? <>AI · {m.model} (local)</> : <><Info className="h-3 w-3" /> Built-in guide (rule-based, no AI model)</>}
+                  </div>
+                )}
+                {m.role === 'assistant' && m.id === lastAssistantId && !busy && m.content && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {isSite && <Button size="sm" variant="primary" icon={<LayoutTemplate className="h-4 w-4" />} onClick={() => navigate(`/site?new=1&idea=${encodeURIComponent(ideaText.slice(0, 600))}`)}>Plan pages</Button>}
+                    <Button size="sm" variant={isSite ? 'secondary' : 'primary'} icon={<Workflow className="h-4 w-4" />} loading={!!flowBusy} onClick={() => void makeFlow()}>{flowBusy ?? 'Make a flowchart'}</Button>
                   </div>
                 )}
                 {m.card && m.id === lastCardId && (
@@ -131,7 +181,7 @@ export default function Assistant() {
             </div>
           ))}
         </div>
-        <div className="border-t border-zinc-100 p-3 dark:border-zinc-800">
+        <div className="border-t border-neutral-100 p-3 dark:border-neutral-800">
           <form onSubmit={(e) => { e.preventDefault(); void send(); }} className="flex items-end gap-2">
             <Textarea
               value={input}
@@ -148,10 +198,37 @@ export default function Assistant() {
             ) : (
               <Button type="submit" variant="primary" size="icon" disabled={!input.trim() || busy} aria-label="Send"><Send className="h-4 w-4" /></Button>
             )}
-            <Button variant="ghost" size="icon" onClick={clear} disabled={!messages.length} aria-label="Clear conversation" title="Clear conversation"><Trash2 className="h-4 w-4" /></Button>
           </form>
         </div>
       </Card>
+
+      <Modal open={historyOpen} onClose={() => setHistoryOpen(false)} title="Chat history" footer={<Button variant="primary" icon={<MessageSquarePlus className="h-4 w-4" />} onClick={newChat}>New chat</Button>}>
+        {chats.length === 0 ? (
+          <p className="text-sm text-neutral-500">No saved chats yet. Chats are saved on this device as you talk.</p>
+        ) : (
+          <ul className="-mx-1 max-h-[60vh] space-y-1 overflow-y-auto">
+            {chats.map((c) => (
+              <li key={c.id} className={cx('flex items-center gap-1 rounded-lg px-1', c.id === chatId && 'bg-neutral-100 dark:bg-neutral-800')}>
+                {renaming?.id === c.id ? (
+                  <form className="flex flex-1 gap-1 py-1" onSubmit={(e) => { e.preventDefault(); void renameChat(c.id, renaming.title).then(() => { setRenaming(null); refreshChats(); }); }}>
+                    <Input aria-label="Chat name" autoFocus value={renaming.title} onChange={(e) => setRenaming({ id: c.id, title: e.target.value })} className="flex-1" />
+                    <Button size="sm" type="submit" variant="primary">Save</Button>
+                  </form>
+                ) : (
+                  <>
+                    <button type="button" className="min-w-0 flex-1 px-2 py-2 text-left" onClick={() => openChat(c.id)}>
+                      <span className="block truncate text-sm font-medium">{c.title}</span>
+                      <span className="text-[11px] text-neutral-500">{timeAgo(c.updatedAt)} · {c.count} messages{c.id === chatId ? ' · open' : ''}</span>
+                    </button>
+                    <Button size="sm" variant="ghost" icon={<Pencil className="h-4 w-4" />} aria-label={`Rename ${c.title}`} onClick={() => setRenaming({ id: c.id, title: c.title })} />
+                    <Button size="sm" variant="ghost" icon={<Trash2 className="h-4 w-4" />} aria-label={`Delete ${c.title}`} onClick={() => { if (confirm('Delete this chat?')) void removeChat(c.id); }} />
+                  </>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </Modal>
     </div>
   );
 }

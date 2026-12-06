@@ -14,10 +14,13 @@ export interface FlowNodeData extends Record<string, unknown> {
 }
 export type FlowNodeType = Node<FlowNodeData, 'fg'>;
 
+/** Monochrome (black on light, white on dark): node types are told apart by shape and label. */
 export const KIND_COLOR: Record<NodeKind, string> = {
-  start: '#10b981', end: '#ef4444', input: '#0ea5e9', output: '#0284c7', process: '#6366f1', decision: '#f59e0b',
-  condition: '#d97706', loop: '#8b5cf6', validation: '#14b8a6', function: '#64748b', subprocess: '#475569', connector: '#71717a',
+  start: 'currentColor', end: 'currentColor', input: 'currentColor', output: 'currentColor', process: 'currentColor', decision: 'currentColor',
+  condition: 'currentColor', loop: 'currentColor', validation: 'currentColor', function: 'currentColor', subprocess: 'currentColor', connector: 'currentColor',
 };
+/** Concrete grey for places that cannot use currentColor (minimap, photo overlays). */
+export const NODE_GREY = '#8a8a8a';
 
 function Shape({ kind, color, selected }: { kind: NodeKind; color: string; selected: boolean }) {
   const w = NODE_W, h = NODE_H;
@@ -41,21 +44,21 @@ export const FlowNode = memo(function FlowNode({ data, selected }: NodeProps<Flo
   const branching = isBranching(data.kind);
   const diamond = ['decision', 'condition', 'validation'].includes(data.kind);
   return (
-    <div style={{ width: NODE_W, height: NODE_H }} className={cx('relative', data.issue === 'error' && 'drop-shadow-[0_0_0_2px_rgba(239,68,68,0.9)]')} title={`${KIND_INFO[data.kind].title}${data.code ? ` — ${data.code}` : ''}`}>
+    <div style={{ width: NODE_W, height: NODE_H }} className={cx('relative text-neutral-900 dark:text-neutral-100', data.issue === 'error' && 'drop-shadow-[0_0_0_2px_rgba(239,68,68,0.9)]')} title={`${KIND_INFO[data.kind].title}${data.code ? ` — ${data.code}` : ''}`}>
       <Shape kind={data.kind} color={data.issue === 'error' ? '#ef4444' : color} selected={!!selected} />
       <div className={cx('absolute inset-0 flex flex-col items-center justify-center text-center', diamond ? 'px-10' : 'px-5')}>
         <span className="text-[9px] font-semibold uppercase tracking-wider" style={{ color }}>{KIND_INFO[data.kind].title}</span>
-        <span className="line-clamp-2 text-[12px] leading-tight text-zinc-800 dark:text-zinc-100">{data.label || <em className="text-zinc-400">empty</em>}</span>
+        <span className="line-clamp-2 text-[12px] leading-tight text-neutral-800 dark:text-neutral-100">{data.label || <em className="text-neutral-400">empty</em>}</span>
       </div>
-      {data.issue && <span className={cx('absolute -right-1 -top-1 h-3 w-3 rounded-full border-2 border-white dark:border-zinc-900', data.issue === 'error' ? 'bg-red-500' : 'bg-amber-400')} aria-label={data.issue} />}
+      {data.issue && <span className={cx('absolute -right-1 -top-1 h-3 w-3 rounded-full border-2 border-white dark:border-neutral-900', data.issue === 'error' ? 'bg-red-500' : 'bg-amber-400')} aria-label={data.issue} />}
       {data.kind !== 'start' && <Handle type="target" position={Position.Top} />}
       {data.kind !== 'end' && !branching && <Handle type="source" position={Position.Bottom} />}
       {branching && (
         <>
-          <Handle type="source" id="yes" position={Position.Bottom} style={{ background: '#10b981' }} />
-          <span className="pointer-events-none absolute -bottom-4 left-1/2 ml-2 text-[10px] font-semibold text-emerald-600">{data.kind === 'loop' ? 'repeat' : data.kind === 'validation' ? 'valid' : 'yes'}</span>
-          <Handle type="source" id="no" position={Position.Right} style={{ background: '#ef4444' }} />
-          <span className="pointer-events-none absolute -right-1 top-1/2 -mt-5 translate-x-full text-[10px] font-semibold text-red-600">{data.kind === 'loop' ? 'done' : data.kind === 'validation' ? 'invalid' : 'no'}</span>
+          <Handle type="source" id="yes" position={Position.Bottom} style={{ background: 'currentColor' }} />
+          <span className="pointer-events-none absolute -bottom-4 left-1/2 ml-2 text-[10px] font-semibold text-neutral-700 dark:text-neutral-300">{data.kind === 'loop' ? 'repeat' : data.kind === 'validation' ? 'valid' : 'yes'}</span>
+          <Handle type="source" id="no" position={Position.Right} style={{ background: '#a3a3a3' }} />
+          <span className="pointer-events-none absolute -right-1 top-1/2 -mt-5 translate-x-full text-[10px] font-semibold text-neutral-500">{data.kind === 'loop' ? 'done' : data.kind === 'validation' ? 'invalid' : 'no'}</span>
         </>
       )}
     </div>

@@ -29,7 +29,7 @@ function langFor(path: string): Extension {
   }
 }
 
-const lightTheme = EditorView.theme({ '&': { backgroundColor: '#ffffff' }, '.cm-gutters': { backgroundColor: '#fafafa', borderRight: '1px solid #e4e4e7' } });
+const lightTheme = EditorView.theme({ '&': { backgroundColor: '#ffffff' }, '.cm-gutters': { backgroundColor: '#fafafa', borderRight: '1px solid #e5e5e5' } });
 
 /** Keeps one EditorState per file so undo history survives tab switches. */
 const stateCache = new Map<string, EditorState>();

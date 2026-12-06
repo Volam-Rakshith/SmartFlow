@@ -1,0 +1,10 @@
+/* Startup splash shown before the app script runs (CSS only: the CSP forbids inline scripts). */
+.sf-splash { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; background: #000; color: #fff; font: 500 14px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.sf-splash img { width: 240px; height: auto; animation: sf-breathe 2.4s ease-in-out infinite; }
+.sf-type { height: 20px; }
+.sf-type span::before { content: "Sketching flowcharts"; animation: sf-words 9s steps(1) infinite; }
+.sf-type span::after { content: "▍"; margin-left: 2px; animation: sf-blink 1s steps(1) infinite; }
+@keyframes sf-words { 0% { content: "Sketching flowcharts"; } 20% { content: "Connecting nodes"; } 40% { content: "Planning pages"; } 60% { content: "Wiring buttons"; } 80% { content: "Generating code"; } }
+@keyframes sf-blink { 50% { opacity: 0; } }
+@keyframes sf-breathe { 0%, 100% { opacity: .85; transform: scale(.98); } 50% { opacity: 1; transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .sf-splash img, .sf-type span::before, .sf-type span::after { animation: none; } }

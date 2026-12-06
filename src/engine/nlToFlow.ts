@@ -23,7 +23,7 @@ interface Line { indent: number; text: string; num?: number }
 export interface NLFlowResult { workflow: Workflow; warnings: string[]; steps: number }
 
 const INPUT_RE = /^(?:read|input|enter|get\s+(?:the\s+)?(?:user'?s?\s+)?(?:input|value|number|name)|ask(?:\s+the\s+user)?|accept|take\s+input|prompt|scan|receive\s+input|collect)\b/i;
-const OUTPUT_RE = /^(?:print|display|show|output|write|say|alert|log|tell|announce|report|return\s+(?:the\s+)?(?:result|message))\b/i;
+const OUTPUT_RE = /^(?:print|display|show|output|write(?!\s+(?:a|an|me|my|the\s+(?:code|program))\b)|say|alert|log|tell|announce|report|return\s+(?:the\s+)?(?:result|message))\b/i;
 const END_RE = /^(?:end|stop|finish|exit|terminate|halt|quit|done)(?:\s+(?:the\s+)?(?:program|process|workflow|algorithm))?\.?$/i;
 const START_RE = /^(?:start|begin)(?:\s+(?:the\s+)?(?:program|process|workflow|algorithm))?\.?$/i;
 const DECISION_RE = /^(?:(?:check|test|see|determine|decide)\s+(?:if|whether)\b|is\b|are\b|does\b|do\b|has\b|have\b|can\b|did\b)/i;
@@ -60,10 +60,7 @@ function toLines(text: string): Line[] {
     if (numbered) { num = Number(numbered[1]); body = body.slice(numbered[0].length); }
     else body = body.replace(/^[-*•]\s+/, '');
     // split into sentences
-    const sentences = body
-      .split(/(?<=[.!?])\s+(?=[A-Z"'])|;\s*/)
-      .map((s) => s.trim())
-      .filter(Boolean);
+    const sentences = splitSentences(body);
     sentences.forEach((s, i) => {
       for (const piece of splitThen(s)) lines.push({ indent, text: piece, num: i === 0 ? num : undefined });
     });
@@ -71,12 +68,31 @@ function toLines(text: string): Line[] {
   return lines;
 }
 
+/** Splits a line into sentences at ". X" / "! X" / "? X" / ";" — never inside quoted text. */
+function splitSentences(body: string): string[] {
+  const out: string[] = [];
+  let cur = '';
+  let quote: string | null = null;
+  for (let i = 0; i < body.length; i++) {
+    const ch = body[i];
+    cur += ch;
+    if (quote) { if (ch === quote || (quote === '“' && ch === '”')) quote = null; continue; }
+    if (ch === '"' || ch === '“' || (ch === "'" && !/\w/.test(body[i - 1] ?? ''))) { quote = ch; continue; }
+    if (ch === ';' || (/[.!?]/.test(ch) && /\s/.test(body[i + 1] ?? '') && /[A-Z"'“]/.test(body.slice(i + 1).trimStart()[0] ?? ''))) {
+      out.push(ch === ';' ? cur.slice(0, -1) : cur);
+      cur = '';
+    }
+  }
+  out.push(cur);
+  return out.map((x) => x.trim()).filter(Boolean);
+}
+
 /** Splits "A, then B" / "First A, next B, finally C" into separate steps (not inside if/while sentences). */
 function splitThen(s: string): string[] {
   const stripped = s.replace(/^(?:first(?:ly)?|next|then|after\s+that|afterwards|finally|lastly|and\s+then)[,]?\s+/i, '');
   if (/^(?:if|while|until|repeat|for|as\s+long\s+as|otherwise|else|validate|verify|ensure|check)\b/i.test(stripped)) return [stripped];
   return stripped
-    .split(/,?\s+(?:and\s+)?then\s+|,\s*(?:next|after\s+that|afterwards|finally|lastly)[,]?\s+/i)
+    .split(/,?\s+(?:and\s+)?then\s+|,\s*(?:next|after\s+that|afterwards|finally|lastly)[,]?\s+|,\s+(?:and\s+)?(?=(?:print|display|show|set|read|ask|calculate|compute|store|save|update|subtract|multiply|divide|increment|decrement)\b)/i)
     .map((x) => x.trim().replace(/^(?:and\s+)/i, '').replace(/[.]+$/, ''))
     .filter(Boolean);
 }

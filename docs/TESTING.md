@@ -2,7 +2,27 @@
 
 This file separates what was actually verified from what was not. Last updated with build 0.1.0.
 
-## Automated (`npm test`, Vitest — 36 tests, all passing)
+## Round 2 (SketchFlow rename, site builder, chat history) — headless Chromium via Playwright
+
+- **Website interview (390 px phone):** “A website for my bakery called Sweet Crumbs” → pages Home, Menu, Gallery, Contact → Home content “a big banner, our specials cards and a FAQ” → buttons “See menu → Menu page / Call us → call +91 98765 43210 / Hello → shows "Fresh bread daily!"” → suggestion for Menu → skip → “skip the rest”. The plan summary listed every button with its action.
+- **Live preview inside the builder:** “Hello” showed the toast “Fresh bread daily!”; “See menu” opened the Menu page (Home hidden); the mobile ☰ menu opened Contact; submitting the empty contact form showed 3 “is required” errors; “asha@example” showed “Enter a valid email address.”; a valid submission showed the success message and “1 submission saved in this browser.”
+- **App interview:** “An app to track my expenses”, all questions skipped → Overview / Expenses / Income with a bottom tab bar. On Expenses: 2 items added (the required Date was enforced), search “bus” → 1 row, edit amount to 350 → saved, delete → 1 row left. No horizontal overflow at 390 px.
+- **React output:** a portfolio plan switched to React (Vite) → 16 files generated → Preview & Testing rendered it and page navigation worked.
+- **Assistant:** a website idea shows “Plan pages” and “Make a flowchart”; after a reload a fresh empty chat opens; History lists the earlier chat, which re-opens with its messages. “Ask for the price and quantity, calculate total = price * quantity, then show the total” → Make a flowchart → Flowchart editor with the steps.
+- All 13 pages opened in dark mode at 1280×800 with no page errors.
+
+## Manual (browser, 390 px mobile viewport, after the recipe change)
+
+- "make a portfolio website" and "build a weather app" → project created, no warning banner on the Code page.
+- "Make a calculator" → built-in Calculator flowchart (22 nodes, valid), no warning banner.
+- "make a bmi calculator" → Run in Preview (Python via Pyodide): input 70 and 1.75 printed "Your BMI is 22.9" and "Category: Normal weight".
+
+## Automated (`npm test`, Vitest — 77 tests: 76 passing, 1 Django test skipped when Django isn't installed)
+
+- **Site builder (12):** page/section/button/style parsing from free-text answers, real button actions (page, email, call, link, theme, message), every generated page and nav link, HTML-escaping, `app.js` parses, managed lists for app pages, every React file parses, broken buttons/empty forms block generation, untrusted plans are sanitised.
+- **Assistant (6):** code is removed from model replies (fenced and unfenced), the system prompt forbids code and points to “Make a flowchart” / “Plan pages”, chat titles, comma-separated steps become separate flowchart steps.
+
+- **Recipes and idea detection:** all 18 built-in recipes build a flowchart with no warnings; the generated JavaScript runs with scripted input and prints the expected result. App ideas (portfolio, to-do, weather, login page) produce no TODO-only flowchart. "18 or more" parses as `>= 18`; quoted text is never split into separate steps.
 
 - **Engine:** IR coercion, expression parsing, NL→flowchart, validation rules, auto-layout.
 - **Code generation, all 8 stacks:**
@@ -22,7 +42,7 @@ This file separates what was actually verified from what was not. Last updated w
 
 ## Manual / scripted in a real browser (headless Chromium via Playwright)
 
-- All 12 pages render without console errors, on desktop (1280×800) and mobile (Pixel 7, dark mode). There is no horizontal overflow on mobile.
+- All 12 pages (round 1) render without console errors, on desktop (1280×800) and mobile (Pixel 7, dark mode). There is no horizontal overflow on mobile.
 - **Idea → plan → create → generate → code editor → preview:** a React project rendered in the sandboxed preview iframe. Adding a record worked, and it persisted across a preview reload (storage relay).
 - **Flowchart from text:** 6 nodes; undo, redo and auto-layout work; generating code works.
 - **Workflow tests:** pass/fail is reported correctly, and a missing-input case is explained.
@@ -45,7 +65,7 @@ This file separates what was actually verified from what was not. Last updated w
 ## Not verified
 
 - **Local AI inference (WebLLM):** the test browser has no GPU adapter. Device detection and the "not available" message were verified, but model download and chat were not exercised here.
-- **Android APK:** the Capacitor project was generated, but the APK was not built (no Android SDK in the build environment). Use the GitHub Action or Android Studio. Not tested on a phone.
-- **Windows EXE:** the packaging config was verified with a Linux build. The NSIS/portable EXE is built by the GitHub Action on Windows and has not been run on Windows yet.
+- **Android APK on a phone:** the debug APK was built successfully with the same steps as the GitHub workflow (JDK 17, SDK 34, Gradle 8.2.1). Package, SDK levels, permissions and bundled web app were inspected. It has not been installed on a real device yet.
+- **Windows EXE on Windows:** the installer and portable EXE were built successfully with the fixed config (cross-built with Wine). They have not been run on a real Windows PC yet.
 - **Live Web3Forms send with the configured key:** Web3Forms refuses requests from the build environment's data-centre IP before it checks the key (403: "Use our API in client side or contact support with server IP address"). The app classifies this as a network block (not the monthly limit), keeps the form open and keeps the draft. Send one test message from a normal browser to confirm delivery.
 - **Real Web3Forms quota response:** detection relies on the documented message ("monthly submission limit"). The exact live response at quota could not be triggered.

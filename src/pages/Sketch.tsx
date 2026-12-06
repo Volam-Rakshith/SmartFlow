@@ -8,8 +8,9 @@ import { NODE_KINDS, KIND_INFO, isBranching } from '../engine/ir';
 import type { NodeKind, Workflow } from '../engine/ir';
 import { autoLayout } from '../engine/layout';
 import { textToWorkflow } from '../engine/nlToFlow';
+import { WaitCompanion } from '../components/Loading';
 import { Button, Callout, Card, CardHeader, Input, PageHeader, Progress, Select, Textarea, Toggle } from '../components/ui';
-import { KIND_COLOR } from '../components/flow/FlowNode';
+const OVERLAY = '#ff3b30'; // high-visibility annotation colour on top of the user's photo
 import { navigate } from '../lib/router';
 import { errorMessage, uid } from '../lib/utils';
 import { track } from '../evolve/stats';
@@ -106,9 +107,9 @@ export default function Sketch() {
       <div className="mx-auto max-w-2xl">
         <PageHeader title="Sketch2Code" subtitle="Turn a photo of a hand-drawn flowchart into an editable diagram." />
         <Card className="space-y-3 p-5 text-[14px]">
-          <div className="flex items-center gap-2 font-semibold"><ShieldCheck className="h-5 w-5 text-emerald-600" />Your image stays on this device</div>
-          <p className="text-zinc-600 dark:text-zinc-400">Recognition runs locally in your browser. To do that, two open-source engines are downloaded once from public CDNs: <strong>OpenCV.js</strong> (shape and arrow detection, about 9 MB) and <strong>Tesseract.js</strong> with English text data (about 5 MB). Only the engines are downloaded — your picture is never uploaded.</p>
-          <p className="text-zinc-600 dark:text-zinc-400">Recognition is approximate. You will always get a correction view before anything is created.</p>
+          <div className="flex items-center gap-2 font-semibold"><ShieldCheck className="h-5 w-5 text-neutral-900 dark:text-neutral-100" />Your image stays on this device</div>
+          <p className="text-neutral-600 dark:text-neutral-400">Recognition runs locally in your browser. To do that, two open-source engines are downloaded once from public CDNs: <strong>OpenCV.js</strong> (shape and arrow detection, about 9 MB) and <strong>Tesseract.js</strong> with English text data (about 5 MB). Only the engines are downloaded — your picture is never uploaded.</p>
+          <p className="text-neutral-600 dark:text-neutral-400">Recognition is approximate. You will always get a correction view before anything is created.</p>
           <Button variant="primary" onClick={() => setSettings({ ocrConsent: true })}>Allow and continue</Button>
         </Card>
       </div>
@@ -123,13 +124,13 @@ export default function Sketch() {
       <Card className="p-4">
         <div className="flex flex-wrap items-center gap-2">
           <Button variant={canvas ? 'secondary' : 'primary'} icon={<ImagePlus className="h-4 w-4" />} onClick={() => void choose()}>{canvas ? 'Choose another image' : 'Choose image'}</Button>
-          <span className="inline-flex items-center gap-1 text-[12px] text-zinc-500 md:hidden"><Camera className="h-3.5 w-3.5" />On phones you can take a photo directly.</span>
+          <span className="inline-flex items-center gap-1 text-[12px] text-neutral-500 md:hidden"><Camera className="h-3.5 w-3.5" />On phones you can take a photo directly.</span>
           {canvas && <Button variant="primary" icon={<ScanLine className="h-4 w-4" />} onClick={() => void run()} loading={!!progress}>Recognise</Button>}
           {progress && <Button size="sm" variant="ghost" onClick={cancel}>Cancel</Button>}
         </div>
         <div className="mt-3"><Toggle checked={useShapes} onChange={setUseShapes} label="Detect shapes and arrows" description="Uses OpenCV.js. Turn off to read a written list of steps instead (text only)." /></div>
-        <p className="mt-3 text-[12px] text-zinc-500">Tips: dark pen on white paper, boxes fully closed, arrows touching the shapes, photo taken straight from above with even light.</p>
-        {progress && <div className="mt-3 space-y-1"><Progress value={progress.value} label="Recognition progress" /><p className="text-[12px] text-zinc-500">{progress.stage}</p></div>}
+        <p className="mt-3 text-[12px] text-neutral-500">Tips: dark pen on white paper, boxes fully closed, arrows touching the shapes, photo taken straight from above with even light.</p>
+        {progress && <div className="mt-3 space-y-1"><Progress value={progress.value} label="Recognition progress" /><p className="text-[12px] text-neutral-500">{progress.stage}</p><WaitCompanion /></div>}
         {error && <Callout tone="error" className="mt-3" title="Recognition failed" action={<Button size="sm" onClick={() => void run()}>Retry</Button>}>{error}</Callout>}
       </Card>
 
@@ -143,8 +144,8 @@ export default function Sketch() {
                 <svg viewBox={`0 0 100 ${canvas.height * scale}`} className="absolute inset-0 h-full w-full" preserveAspectRatio="none" aria-hidden>
                   {nodes.map((n) => (
                     <g key={n.id}>
-                      <rect x={n.box.x * scale} y={n.box.y * scale} width={n.box.w * scale} height={n.box.h * scale} fill="none" stroke={KIND_COLOR[n.kind]} strokeWidth={0.4} />
-                      <text x={n.box.x * scale + 0.6} y={n.box.y * scale + 2.6} fontSize={2.4} fill={KIND_COLOR[n.kind]} fontWeight={700}>{n.id.slice(1)}</text>
+                      <rect x={n.box.x * scale} y={n.box.y * scale} width={n.box.w * scale} height={n.box.h * scale} fill="none" stroke={OVERLAY} strokeWidth={0.4} />
+                      <text x={n.box.x * scale + 0.6} y={n.box.y * scale + 2.6} fontSize={2.4} fill={OVERLAY} fontWeight={700}>{n.id.slice(1)}</text>
                     </g>
                   ))}
                 </svg>
@@ -164,7 +165,7 @@ export default function Sketch() {
                       <div className="space-y-1.5">
                         {nodes.map((n, i) => (
                           <div key={n.id} className="flex items-center gap-1.5">
-                            <span className="w-6 shrink-0 text-right font-mono text-[12px] text-zinc-500">{n.id.slice(1)}</span>
+                            <span className="w-6 shrink-0 text-right font-mono text-[12px] text-neutral-500">{n.id.slice(1)}</span>
                             <Select value={n.kind} onChange={(e) => setNodes(nodes.map((x, j) => (j === i ? { ...x, kind: e.target.value as NodeKind } : x)))} className="h-8 w-28 shrink-0 text-[12px] sm:w-32" aria-label="Shape type">
                               {NODE_KINDS.map((k) => <option key={k} value={k}>{KIND_INFO[k].title}</option>)}
                             </Select>
@@ -183,7 +184,7 @@ export default function Sketch() {
                           return (
                             <div key={e.id} className="flex items-center gap-1.5">
                               <Select value={e.source} onChange={(ev) => setEdges(edges.map((x, j) => (j === i ? { ...x, source: ev.target.value } : x)))} className="h-8 min-w-0 flex-1 text-[12px]" aria-label="From">{nodes.map((n) => <option key={n.id} value={n.id}>{n.id.slice(1)} · {n.label.slice(0, 18)}</option>)}</Select>
-                              <span className="text-zinc-400">→</span>
+                              <span className="text-neutral-400">→</span>
                               <Select value={e.target} onChange={(ev) => setEdges(edges.map((x, j) => (j === i ? { ...x, target: ev.target.value } : x)))} className="h-8 min-w-0 flex-1 text-[12px]" aria-label="To">{nodes.map((n) => <option key={n.id} value={n.id}>{n.id.slice(1)} · {n.label.slice(0, 18)}</option>)}</Select>
                               {src && isBranching(src.kind) && (
                                 <Select value={e.label ?? ''} onChange={(ev) => setEdges(edges.map((x, j) => (j === i ? { ...x, label: ev.target.value || undefined } : x)))} className="h-8 w-20 shrink-0 text-[12px]" aria-label="Branch"><option value="">?</option><option value="yes">Yes</option><option value="no">No</option></Select>
@@ -199,11 +200,11 @@ export default function Sketch() {
                   </>
                 ) : (
                   <div className="space-y-2">
-                    <p className="text-zinc-500">Recognised text (edit it into one step per line):</p>
+                    <p className="text-neutral-500">Recognised text (edit it into one step per line):</p>
                     <Textarea rows={10} value={text} onChange={(e) => setText(e.target.value)} className="font-mono text-[12px]" />
                   </div>
                 )}
-                <div className="flex flex-wrap items-center gap-2 border-t border-zinc-100 pt-3 dark:border-zinc-800">
+                <div className="flex flex-wrap items-center gap-2 border-t border-neutral-100 pt-3 dark:border-neutral-800">
                   {current && (
                     <Select value={target} onChange={(e) => setTarget(e.target.value as 'new' | 'current')} className="h-9 w-auto text-[13px]" aria-label="Destination">
                       <option value="current">Replace flowchart in “{current.name.slice(0, 24)}”</option>

@@ -1,9 +1,9 @@
 {
-  "name": "flowgenesis",
+  "name": "sketchflow",
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "AI-assisted visual software development environment (working name: FlowGenesis).",
+  "description": "AI-assisted visual software development environment (SketchFlow).",
   "scripts": {
     "dev": "vite",
     "build": "vite build",

@@ -52,7 +52,7 @@ export default function Projects() {
   const exportOne = async (id: string) => {
     const p = await dbGet<Project>('projects', id);
     if (!p) return;
-    const r = await saveFile(`${slugify(p.name) || 'project'}.flowgenesis.json`, projectBackupJson(p), 'application/json');
+    const r = await saveFile(`${slugify(p.name) || 'project'}.sketchflow.json`, projectBackupJson(p), 'application/json');
     toast({ kind: r.ok ? 'success' : 'error', text: r.message });
   };
 
@@ -77,7 +77,7 @@ export default function Projects() {
       {projects.length > 0 && (
         <div className="mb-3 flex flex-wrap gap-2">
           <div className="relative min-w-[200px] flex-1">
-            <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-zinc-400" />
+            <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-neutral-400" />
             <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search projects" className="pl-8" aria-label="Search projects" />
           </div>
           <Select value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} className="w-auto" aria-label="Sort">
@@ -90,7 +90,7 @@ export default function Projects() {
       {projects.length === 0 ? (
         <Card><EmptyState icon={<FolderOpen className="h-5 w-5" />} title="No projects yet" action={<><Button variant="primary" onClick={() => navigate('/assistant')}>Describe an idea</Button><Button onClick={() => void doImport()}>Import a project</Button></>}>Create a project with the assistant or import a project file (.json) exported from {''}this app.</EmptyState></Card>
       ) : list.length === 0 ? (
-        <p className="py-8 text-center text-sm text-zinc-500">No projects match “{q}”.</p>
+        <p className="py-8 text-center text-sm text-neutral-500">No projects match “{q}”.</p>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {list.map((p) => (
@@ -98,23 +98,23 @@ export default function Projects() {
               <div className="flex items-start gap-2">
                 <button onClick={() => void open(p.id)} className="min-w-0 flex-1 text-left">
                   <div className="truncate text-sm font-semibold">{p.name}</div>
-                  <div className="mt-0.5 line-clamp-2 text-[12px] text-zinc-500">{p.description || 'No description'}</div>
+                  <div className="mt-0.5 line-clamp-2 text-[12px] text-neutral-500">{p.description || 'No description'}</div>
                 </button>
                 <Button variant="ghost" size="icon" aria-label="Project actions" onClick={() => setMenu(menu === p.id ? null : p.id)}><MoreHorizontal className="h-4 w-4" /></Button>
               </div>
               {menu === p.id && (
-                <div className="absolute right-3 top-12 z-10 w-44 rounded-lg border border-zinc-200 bg-white p-1 shadow-lg dark:border-zinc-700 dark:bg-zinc-900" onMouseLeave={() => setMenu(null)}>
+                <div className="absolute right-3 top-12 z-10 w-44 rounded-lg border border-neutral-200 bg-white p-1 shadow-lg dark:border-neutral-700 dark:bg-neutral-900" onMouseLeave={() => setMenu(null)}>
                   {[
                     { label: 'Rename / describe', icon: <Pencil className="h-3.5 w-3.5" />, run: () => setRename({ id: p.id, name: p.name, description: p.description }) },
                     { label: 'Duplicate', icon: <Copy className="h-3.5 w-3.5" />, run: () => void duplicateProject(p.id).then(() => toast({ kind: 'success', text: 'Project duplicated.' })) },
                     { label: 'Export project file', icon: <Download className="h-3.5 w-3.5" />, run: () => void exportOne(p.id) },
                     { label: 'Delete', icon: <Trash2 className="h-3.5 w-3.5" />, run: () => setConfirmDelete(p.id), danger: true },
                   ].map((a) => (
-                    <button key={a.label} onClick={() => { setMenu(null); a.run(); }} className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] hover:bg-zinc-100 dark:hover:bg-zinc-800 ${a.danger ? 'text-red-600' : ''}`}>{a.icon}{a.label}</button>
+                    <button key={a.label} onClick={() => { setMenu(null); a.run(); }} className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] hover:bg-neutral-100 dark:hover:bg-neutral-800 ${a.danger ? 'text-red-600' : ''}`}>{a.icon}{a.label}</button>
                   ))}
                 </div>
               )}
-              <div className="mt-3 flex flex-wrap items-center gap-2 text-[12px] text-zinc-500">
+              <div className="mt-3 flex flex-wrap items-center gap-2 text-[12px] text-neutral-500">
                 <Badge>{STACKS[p.stack].short}</Badge>
                 {current?.id === p.id && <Badge tone="accent">Open</Badge>}
                 <span>{p.fileCount} files</span>
@@ -139,7 +139,7 @@ export default function Projects() {
         {rename && (
           <div className="space-y-3">
             <Input value={rename.name} onChange={(e) => setRename({ ...rename, name: e.target.value })} maxLength={80} aria-label="Name" />
-            <textarea className="w-full rounded-lg border border-zinc-200 bg-white p-2 text-sm dark:border-zinc-700 dark:bg-zinc-950" rows={4} value={rename.description} onChange={(e) => setRename({ ...rename, description: e.target.value })} aria-label="Description" />
+            <textarea className="w-full rounded-lg border border-neutral-200 bg-white p-2 text-sm dark:border-neutral-700 dark:bg-neutral-950" rows={4} value={rename.description} onChange={(e) => setRename({ ...rename, description: e.target.value })} aria-label="Description" />
           </div>
         )}
       </Modal>

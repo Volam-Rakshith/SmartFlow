@@ -21,12 +21,12 @@ export class ErrorBoundary extends Component<Props, State> {
     if (!this.state.error) return this.props.children;
     if (isChunkLoadError(this.state.error)) {
       return (
-        <div role="alert" className="m-4 rounded-xl border border-zinc-200 bg-white p-4 text-sm text-zinc-800 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200">
+        <div role="alert" className="m-4 rounded-xl border border-neutral-200 bg-white p-4 text-sm text-neutral-800 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-200">
           <div className="font-semibold">A newer version of {BRAND.name} is available.</div>
-          <p className="mt-1 text-zinc-600 dark:text-zinc-400">This page couldn’t load because the app was updated while it was open (or you’re offline). Your projects are saved on this device.</p>
+          <p className="mt-1 text-neutral-600 dark:text-neutral-400">This page couldn’t load because the app was updated while it was open (or you’re offline). Your projects are saved on this device.</p>
           <div className="mt-3 flex gap-2">
-            <button onClick={() => reloadForUpdate(true)} className="rounded-lg bg-accent-600 px-3 py-1.5 text-[13px] font-medium text-white hover:bg-accent-700">Reload to update</button>
-            <button onClick={() => { this.setState({ error: null }); window.location.hash = '#/'; }} className="rounded-lg border border-zinc-200 px-3 py-1.5 text-[13px] font-medium dark:border-zinc-700">Go to dashboard</button>
+            <button onClick={() => reloadForUpdate(true)} className="rounded-lg bg-accent-600 px-3 py-1.5 text-[13px] font-medium text-on-accent hover:bg-accent-700">Reload to update</button>
+            <button onClick={() => { this.setState({ error: null }); window.location.hash = '#/'; }} className="rounded-lg border border-neutral-200 px-3 py-1.5 text-[13px] font-medium dark:border-neutral-700">Go to dashboard</button>
           </div>
         </div>
       );

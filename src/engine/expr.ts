@@ -333,6 +333,8 @@ function nlToExprText(raw: string): string {
     t = t.replace(/\bis\s+not\s+empty\b|\bis\s+non-empty\b/g, ' != "" ').replace(/\bis\s+empty\b/g, ' == "" ');
     t = t.replace(/\bis\s+positive\b/g, ' > 0 ').replace(/\bis\s+negative\b/g, ' < 0 ').replace(/\bis\s+zero\b/g, ' == 0 ');
     t = t.replace(/\bis\s+true\b/g, ' == true ').replace(/\bis\s+false\b/g, ' == false ');
+    t = t.replace(/\b(?:is\s+)?(-?[\w.]+)\s+(?:or|and)\s+(?:more|above|over|greater|higher|older|bigger|larger)\b/g, ' >= $1 ');
+    t = t.replace(/\b(?:is\s+)?(-?[\w.]+)\s+(?:or|and)\s+(?:less|below|under|fewer|lower|younger|smaller)\b/g, ' <= $1 ');
     for (const [re, rep] of PHRASES) t = t.replace(re, rep);
     t = t.replace(/(^|[^=!<>])=(?!=)/g, '$1 == ');
     t = t.replace(/\bis\b/g, ' == ');
@@ -484,19 +486,28 @@ export function parseInput(text: string, code?: string): InputVar[] {
   const explicitNum = /\((?:number|numeric|int|integer|float)\)/i.test(src);
   const explicitText = /\((?:text|string|str)\)/i.test(src);
   let s = src.replace(/\((?:number|numeric|int|integer|float|text|string|str)\)/gi, '');
+  // Any other bracketed text is a hint for the prompt, e.g. "Read operator (+, -, * or /)".
+  let hint = '';
+  s = s.replace(/\s*\(([^)]*)\)\s*/g, (_m, h: string) => { hint = h.trim(); return ' '; }).trim();
   s = s.replace(/^(?:read|input|enter|get|ask(?:\s+the)?(?:\s+user)?(?:\s+(?:for|to\s+enter|to\s+type))?|accept|take|prompt(?:\s+(?:for|the\s+user\s+for))?|scan|receive|obtain|collect)\s+/i, '');
   s = s.replace(/^(?:the\s+)?(?:user'?s?|their|his|her|customer'?s?|student'?s?)\s+/i, '');
   const numericWords = /\b(?:numbers?|integers?|values?|digits?)\b/i.test(s);
-  s = s.replace(/^(?:a|an|the|two|three|four|five|\d+)\s+/i, '').replace(/\b(?:numbers?|integers?|values?)\b\s*/gi, ' ').replace(/\bfrom\s+(?:the\s+)?(?:user|keyboard|console)\b/gi, '').trim();
-  const parts = s.split(/\s*(?:,|\band\b|&)\s*/).map((p) => p.trim()).filter(Boolean);
+  s = s.replace(/^(?:a|an|the|two|three|four|five|\d+)\s+/i, '').replace(/\bfrom\s+(?:the\s+)?(?:user|keyboard|console)\b/gi, '').trim();
+  const rawParts = s.split(/\s*(?:,|\band\b|&)\s*/).map((p) => p.trim()).filter(Boolean);
+  // "first number" / "second value" keep the noun so the variable is first_number, not first.
+  const ORDINAL = /^(?:(?:the\s+)?(?:first|second|third|fourth|fifth|1st|2nd|3rd|4th|5th|next|last|other|another|new)\s+)(?:numbers?|integers?|values?)$/i;
+  const parts = rawParts
+    .map((p) => (ORDINAL.test(p) ? p.replace(/^the\s+/i, '').replace(/s$/i, '') : p.replace(/\b(?:numbers?|integers?|values?)\b\s*/gi, ' ').trim()))
+    .filter(Boolean);
   const names = parts.length ? parts : ['value'];
   const used = new Set<string>();
-  return names.slice(0, 8).map((p) => {
+  return names.slice(0, 8).map((p, i) => {
     let name = toIdent(p);
     while (used.has(name)) name += '_2';
     used.add(name);
     const numeric = explicitText ? false : explicitNum || numericWords || NUMERIC_HINT.test(p);
-    return { name, numeric, prompt: `Enter ${p.replace(/_/g, ' ')}` };
+    const label = name === 'value' && !parts.length ? (numericWords ? 'a number' : 'a value') : p.replace(/_/g, ' ');
+    return { name, numeric, prompt: `Enter ${label}${hint && i === names.length - 1 ? ` (${hint})` : ''}` };
   });
 }
 

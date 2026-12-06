@@ -1,4 +1,6 @@
 import { create } from 'zustand';
+import { coerceSitePlan } from '../engine/site/model';
+import type { SitePlan } from '../engine/site/model';
 import type { Project, ProjectMeta, Settings } from '../lib/types';
 import { DEFAULT_SETTINGS } from '../lib/types';
 import { dbAll, dbDelete, dbGet, dbPut, kvGet, kvSet } from '../lib/db';
@@ -27,7 +29,7 @@ interface AppState {
   refreshProjects(): Promise<void>;
   openProject(id: string): Promise<boolean>;
   closeProject(): void;
-  createProject(input: { name: string; description?: string; stack?: StackId; requirements?: Partial<Requirements> }): Promise<Project>;
+  createProject(input: { name: string; description?: string; stack?: StackId; requirements?: Partial<Requirements>; site?: SitePlan }): Promise<Project>;
   updateProject(patch: Partial<Project> | ((p: Project) => Partial<Project>)): void;
   saveNow(): Promise<boolean>;
   deleteProject(id: string): Promise<void>;
@@ -88,6 +90,7 @@ export function coerceProject(raw: unknown, keepId = true): Project {
     updatedAt: Number.isFinite(r.updatedAt) ? r.updatedAt : now,
     generatedAt: Number.isFinite(r.generatedAt) ? r.generatedAt : undefined,
     filesEdited: !!r.filesEdited,
+    site: coerceSitePlan(r.site),
   };
 }
 
@@ -170,7 +173,7 @@ export const useApp = create<AppState>((set, get) => {
       kvSet('lastProject', '').catch(() => {});
     },
 
-    async createProject({ name, description = '', stack = 'html', requirements }) {
+    async createProject({ name, description = '', stack = 'html', requirements, site }) {
       const now = Date.now();
       const p: Project = {
         id: uid('p_'),
@@ -182,6 +185,7 @@ export const useApp = create<AppState>((set, get) => {
         files: {},
         createdAt: now,
         updatedAt: now,
+        ...(site ? { site } : {}),
       };
       const cur = get().current;
       if (cur && get().saveState === 'unsaved') { debouncedSave.cancel(); await persistProject(cur); }

@@ -12,7 +12,10 @@ jobs:
         with: { node-version: 20, cache: npm }
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '17' }
-      - uses: android-actions/setup-android@v3
+      # ubuntu-latest already ships the Android SDK (ANDROID_HOME) with licences accepted.
+      - name: Check Android SDK
+        run: echo "ANDROID_HOME=$ANDROID_HOME" && ls "$ANDROID_HOME/platforms" | tail -3
+      - uses: gradle/actions/setup-gradle@v4
       - run: npm ci
       - name: Build web app
         run: npm run build
@@ -25,7 +28,7 @@ jobs:
         run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon
       # For a store release, add a signing config (keystore in secrets) and run assembleRelease/bundleRelease.
       - uses: actions/upload-artifact@v4
-        with: { name: FlowGenesis-android-debug, path: android/app/build/outputs/apk/debug/*.apk }
+        with: { name: SketchFlow-android-debug, path: android/app/build/outputs/apk/debug/*.apk }
       - if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with: { files: android/app/build/outputs/apk/debug/*.apk }

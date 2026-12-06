@@ -13,7 +13,7 @@ function inline(text: string, keyBase: string): ReactNode[] {
     if (m.index > last) out.push(text.slice(last, m.index));
     const tok = m[0];
     if (tok.startsWith('**')) out.push(<strong key={`${keyBase}-${i++}`}>{tok.slice(2, -2)}</strong>);
-    else out.push(<code key={`${keyBase}-${i++}`} className="rounded bg-zinc-100 px-1 font-mono text-[12px] dark:bg-zinc-800">{tok.slice(1, -1)}</code>);
+    else out.push(<code key={`${keyBase}-${i++}`} className="rounded bg-neutral-100 px-1 font-mono text-[12px] dark:bg-neutral-800">{tok.slice(1, -1)}</code>);
     last = m.index + tok.length;
   }
   if (last < text.length) out.push(text.slice(last));
@@ -25,7 +25,7 @@ export function Markdownish({ text }: { text: string }) {
   const parts = text.split(/```[a-zA-Z]*\n?/);
   parts.forEach((part, pi) => {
     if (pi % 2 === 1) {
-      blocks.push(<pre key={`c${pi}`} className="my-2 overflow-x-auto rounded-lg bg-zinc-100 p-2.5 font-mono text-[12px] leading-relaxed dark:bg-zinc-950">{part.replace(/\n$/, '')}</pre>);
+      blocks.push(<pre key={`c${pi}`} className="my-2 overflow-x-auto rounded-lg bg-neutral-100 p-2.5 font-mono text-[12px] leading-relaxed dark:bg-neutral-950">{part.replace(/\n$/, '')}</pre>);
       return;
     }
     const lines = part.split('\n');

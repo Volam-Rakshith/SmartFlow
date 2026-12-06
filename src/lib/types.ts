@@ -1,6 +1,7 @@
 import type { Workflow } from '../engine/ir';
 import type { Requirements } from '../engine/requirements';
 import type { StackId } from '../engine/stacks';
+import type { SitePlan } from '../engine/site/model';
 
 export interface RunRecord { ok: boolean; at: number; summary: string; error?: string }
 
@@ -18,6 +19,8 @@ export interface Project {
   /** True once the user edited generated files by hand (regeneration then asks first). */
   filesEdited?: boolean;
   lastRun?: RunRecord;
+  /** Page-by-page website / app plan (Site Builder). When present, code is generated from it. */
+  site?: SitePlan;
 }
 
 export type ProjectMeta = Pick<Project, 'id' | 'name' | 'description' | 'stack' | 'createdAt' | 'updatedAt'> & { fileCount: number; nodeCount: number };
@@ -45,7 +48,7 @@ export interface ChatMessage {
   error?: boolean;
 }
 
-export interface Conversation { id: string; messages: ChatMessage[]; updatedAt: number }
+export interface Conversation { id: string; messages: ChatMessage[]; updatedAt: number; title?: string; createdAt?: number }
 
 export type AiMode = 'quick' | 'advanced' | 'custom';
 

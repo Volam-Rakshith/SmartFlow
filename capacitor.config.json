@@ -1,6 +1,6 @@
 {
-  "appId": "com.flowgenesis.app",
-  "appName": "FlowGenesis",
+  "appId": "com.sketchflow.app",
+  "appName": "SketchFlow",
   "webDir": "dist",
   "android": {
     "allowMixedContent": false,

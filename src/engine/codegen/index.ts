@@ -14,6 +14,7 @@ import { nodeFiles } from './scaffoldNode';
 import { djangoFiles, flaskFiles, pythonFiles } from './scaffoldPython';
 import { gitignoreFor, integrationsDoc, readmeFor, envExampleFor } from './docs';
 import { workflowToSvg } from '../svgExport';
+import { logicNodeCount } from '../flowPlan';
 
 export interface GenerateInput { title: string; summary?: string; requirements: Requirements; workflow: Workflow }
 export interface GenerateResult { files: Files; warnings: string[]; workflowIncluded: boolean; mode?: 'structured' | 'state-machine' }
@@ -39,7 +40,11 @@ export function generateProject(input: GenerateInput): GenerateResult {
   const warnings: string[] = [];
   let workflowJs: string | undefined; let workflowTs: string | undefined; let workflowPy: string | undefined;
   let mode: GenerateResult['mode'];
-  const includeWorkflow = hasMeaningfulWorkflow(input.workflow);
+  // A flowchart made only of description boxes (e.g. the idea sentence itself) has no executable logic;
+  // embedding it would only produce TODO comments, so it is left out with a note.
+  const drawn = hasMeaningfulWorkflow(input.workflow);
+  const includeWorkflow = drawn && logicNodeCount(input.workflow) > 0;
+  if (drawn && !includeWorkflow) warnings.push('The flowchart only contains descriptions, not steps the generator can turn into code, so it was not added to the project. Add steps such as “Ask for the price” or “set total = price * quantity” on the Flowchart page.');
   if (includeWorkflow) {
     const v = validateWorkflow(input.workflow);
     if (!v.valid) throw new WorkflowInvalidError(v.issues.filter((i) => i.severity === 'error').map((i) => i.message));

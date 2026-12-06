@@ -6,8 +6,8 @@ import { NODE_H, NODE_W } from './layout';
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 const COLORS: Record<string, string> = {
-  start: '#10b981', end: '#ef4444', input: '#0ea5e9', output: '#0ea5e9', process: '#6366f1', decision: '#f59e0b',
-  condition: '#f59e0b', loop: '#8b5cf6', validation: '#14b8a6', function: '#64748b', subprocess: '#64748b', connector: '#71717a',
+  start: '#111111', end: '#111111', input: '#111111', output: '#111111', process: '#111111', decision: '#111111',
+  condition: '#111111', loop: '#111111', validation: '#111111', function: '#111111', subprocess: '#111111', connector: '#111111',
 };
 
 function wrap(text: string, max = 26): string[] {
@@ -23,7 +23,7 @@ function wrap(text: string, max = 26): string[] {
 }
 
 function shape(n: WFNode): string {
-  const { x, y } = n; const w = NODE_W; const h = NODE_H; const c = COLORS[n.kind] ?? '#6366f1';
+  const { x, y } = n; const w = NODE_W; const h = NODE_H; const c = COLORS[n.kind] ?? '#111111';
   const style = `fill="#ffffff" stroke="${c}" stroke-width="2"`;
   switch (n.kind) {
     case 'start': case 'end': return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${h / 2}" ${style}/>`;
@@ -60,17 +60,17 @@ export function workflowToSvg(wf: Workflow, title?: string): string {
     const label = b ? (b === 'yes' ? 'Yes' : 'No') : e.label ?? '';
     const lx = t.y <= s.y ? Math.max(s.x, t.x) + NODE_W + 34 : (sx + tx) / 2 + 6;
     const ly = t.y <= s.y ? (s.y + t.y) / 2 + NODE_H / 2 : (sy + ty) / 2 - 4;
-    return `<path d="${d}" fill="none" stroke="#71717a" stroke-width="1.5" marker-end="url(#arrow)"/>${label ? `<text x="${lx}" y="${ly}" font-size="12" fill="#52525b">${esc(label)}</text>` : ''}`;
+    return `<path d="${d}" fill="none" stroke="#737373" stroke-width="1.5" marker-end="url(#arrow)"/>${label ? `<text x="${lx}" y="${ly}" font-size="12" fill="#525252">${esc(label)}</text>` : ''}`;
   });
   const nodes = wf.nodes.map((n) => {
     const lines = wrap(n.label || n.kind);
     const cy = n.y + NODE_H / 2 - ((lines.length - 1) * 14) / 2 + 4;
-    return `<g>${shape(n)}${lines.map((l, i) => `<text x="${n.x + NODE_W / 2}" y="${cy + i * 14}" font-size="12" text-anchor="middle" fill="#18181b">${esc(l)}</text>`).join('')}</g>`;
+    return `<g>${shape(n)}${lines.map((l, i) => `<text x="${n.x + NODE_W / 2}" y="${cy + i * 14}" font-size="12" text-anchor="middle" fill="#111111">${esc(l)}</text>`).join('')}</g>`;
   });
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${minX} ${minY} ${maxX - minX} ${maxY - minY}" width="${maxX - minX}" height="${maxY - minY}" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
-<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#71717a"/></marker></defs>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#737373"/></marker></defs>
 <rect x="${minX}" y="${minY}" width="${maxX - minX}" height="${maxY - minY}" fill="#fafafa"/>
-${title ? `<text x="${minX + 20}" y="${minY + 32}" font-size="16" font-weight="600" fill="#18181b">${esc(title)}</text>` : ''}
+${title ? `<text x="${minX + 20}" y="${minY + 32}" font-size="16" font-weight="600" fill="#111111">${esc(title)}</text>` : ''}
 ${edges.join('\n')}
 ${nodes.join('\n')}
 </svg>`;
